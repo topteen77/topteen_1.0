@@ -640,6 +640,326 @@ def _csv_indian_mobile_ok(norm: str) -> bool:
     return bool(re.match(r"^[6789]\d{9}$", norm))
 
 
+def _csv_person_name(value):
+    return " ".join((value or "").strip().lower().split())
+
+
+import re as _re
+
+_CSV_EMAIL_RE = _re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+
+
+def preflight_student_csv_rows(rows, *, require_class=True, credits_left=None):
+    """
+    Check a parsed CSV before any student is created.
+
+    Hard errors (missing fields, invalid email, invalid mobile, or not enough
+    credits) block the upload and nothing is saved. An email already used by a
+    different student is not a block: that row is still created with a free
+    email. A student who is already saved is skipped, so a re-upload creates
+    only the remaining rows.
+
+    Returns errors, create, already, and email_changes.
+    """
+    emails = []
+    mobiles = []
+    for row in rows:
+        email = (row.get("email") or "").strip()
+        mobile = (row.get("mobile") or "").strip()
+        if email:
+            emails.append(email)
+            emails.append(email.lower())
+        if mobile:
+            mobiles.append(mobile)
+    by_email = {}
+    if emails:
+        for user in User.objects.filter(email__in=list(set(emails))).only(
+            "id", "name", "email", "mobile"
+        ):
+            by_email[(user.email or "").strip().lower()] = user
+        spare_q = None
+        seen_locals = set()
+        for email_key in list(by_email):
+            local = email_key.split("@", 1)[0]
+            if not local or local in seen_locals:
+                continue
+            seen_locals.add(local)
+            clause = Q(email__istartswith=f"{local}-")
+            spare_q = clause if spare_q is None else (spare_q | clause)
+        if spare_q is not None:
+            for user in User.objects.filter(spare_q).only("email")[:500]:
+                by_email.setdefault((user.email or "").strip().lower(), user)
+    by_person_mobile = {}
+    if mobiles:
+        for user in User.objects.filter(mobile__in=list(set(mobiles))).only(
+            "id", "name", "email", "mobile"
+        ):
+            by_person_mobile[
+                (_csv_person_name(user.name), (user.mobile or "").strip())
+            ] = user
+
+    errors = []
+    create = []
+    already = []
+    duplicates = []
+    email_changes = []
+    seen_email = {}
+    seen_person_mobile = set()
+    taken_emails = set(by_email)
+
+    def spare_email(email):
+        local, _, domain = (email or "").partition("@")
+        domain = domain or "yopmail.com"
+        local = local or "student"
+        for n in range(2, 100):
+            candidate = f"{local}-{n}@{domain}"
+            if candidate.lower() not in taken_emails:
+                taken_emails.add(candidate.lower())
+                return candidate
+        return ""
+
+    for row in rows:
+        row_number = row.get("row_number")
+        name = (row.get("name") or "").strip()
+        email = (row.get("email") or "").strip()
+        mobile = (row.get("mobile") or "").strip()
+        class_section = (row.get("class_section") or "").strip()
+        person = _csv_person_name(name)
+        missing = []
+        if not name:
+            missing.append("name")
+        if not mobile:
+            missing.append("mobile")
+        if require_class and not class_section:
+            missing.append("class")
+        if missing:
+            errors.append({
+                "row": row_number,
+                "name": name,
+                "reason": "missing " + ", ".join(missing),
+            })
+            continue
+        if email and not _CSV_EMAIL_RE.match(email):
+            errors.append({
+                "row": row_number,
+                "name": name,
+                "reason": f"invalid email {email}",
+            })
+            continue
+        if not _csv_indian_mobile_ok(mobile):
+            errors.append({
+                "row": row_number,
+                "name": name,
+                "reason": f"invalid mobile {mobile}",
+            })
+            continue
+
+        email_key = email.lower()
+        owner = by_email.get(email_key)
+        prior_name = seen_email.get(email_key)
+        already_saved = (
+            (owner and _csv_person_name(owner.name) == person)
+            or (person, mobile) in by_person_mobile
+        )
+        duplicate_reason = ""
+        email_taken_by = ""
+        if owner and _csv_person_name(owner.name) != person:
+            email_taken_by = (owner.name or "").strip()
+            duplicate_reason = f"email {email} is already used by {email_taken_by}"
+        elif prior_name and _csv_person_name(prior_name) != person:
+            email_taken_by = prior_name
+            duplicate_reason = f"email {email} is repeated in this file for {prior_name}"
+        elif prior_name and _csv_person_name(prior_name) == person:
+            duplicate_reason = f"duplicate row for {name} ({email})"
+
+        if duplicate_reason and already_saved:
+            duplicates.append({
+                "row": row_number,
+                "name": name,
+                "reason": duplicate_reason + ". Already uploaded, skipped.",
+            })
+            already.append(row)
+            seen_email.setdefault(email_key, name)
+            seen_person_mobile.add((person, mobile))
+            continue
+        if duplicate_reason:
+            new_email = spare_email(email)
+            if not new_email:
+                errors.append({
+                    "row": row_number,
+                    "name": name,
+                    "reason": duplicate_reason,
+                })
+                duplicates.append({
+                    "row": row_number,
+                    "name": name,
+                    "reason": duplicate_reason,
+                })
+                continue
+            changed = dict(row)
+            changed["email"] = new_email
+            create.append(changed)
+            email_changes.append({
+                "row": row_number,
+                "name": name,
+                "email": new_email,
+                "used_by": email_taken_by,
+            })
+            duplicates.append({
+                "row": row_number,
+                "name": name,
+                "reason": duplicate_reason + f". Saved as {new_email}.",
+            })
+            seen_person_mobile.add((person, mobile))
+            continue
+        if already_saved or (person, mobile) in seen_person_mobile:
+            already.append(row)
+            seen_email.setdefault(email_key, name)
+            seen_person_mobile.add((person, mobile))
+            continue
+        seen_email[email_key] = name
+        taken_emails.add(email_key)
+        seen_person_mobile.add((person, mobile))
+        create.append(row)
+
+    if not errors and credits_left is not None and len(create) > int(credits_left):
+        errors.append({
+            "row": "",
+            "name": "",
+            "reason": (
+                f"This file needs {len(create)} new credits and "
+                f"{max(int(credits_left), 0)} are left. Nothing was saved."
+            ),
+        })
+    return {
+        "errors": errors,
+        "create": create,
+        "already": already,
+        "email_changes": email_changes,
+        "duplicates": duplicates,
+    }
+
+
+def flash_csv_preflight_duplicates(request, duplicates):
+    """Always show duplicate rows found before upload."""
+    if not duplicates:
+        return
+    parts = [f"Duplicate check: {len(duplicates)} row(s)."]
+    for item in duplicates[:12]:
+        parts.append(f"Row {item.get('row')} {item.get('name')}: {item.get('reason')}")
+    extra = len(duplicates) - 12
+    if extra > 0:
+        parts.append(f"and {extra} more.")
+    messages.warning(request, " ".join(parts))
+
+
+_CSV_UPLOAD_PENDING_KEY = "csv_student_upload_pending"
+CSV_UPLOAD_CONFIRM_INVALID = object()
+
+
+def csv_file_email_duplicates(rows):
+    """Emails repeated inside this file only. Does not look at saved students."""
+    buckets = {}
+    order = []
+    for row in rows:
+        email = (row.get("email") or "").strip().lower()
+        if not email:
+            continue
+        if email not in buckets:
+            buckets[email] = []
+            order.append(email)
+        buckets[email].append(row)
+    groups = []
+    for email in order:
+        items = buckets[email]
+        if len(items) < 2:
+            continue
+        groups.append({
+            "email": email,
+            "students": [
+                {
+                    "row": item.get("row_number") or "",
+                    "name": (item.get("name") or "").strip(),
+                    "email": (item.get("email") or "").strip(),
+                    "mobile": (item.get("mobile") or "").strip(),
+                }
+                for item in items
+            ],
+        })
+    return groups
+
+
+def csv_upload_cancel_redirect(request, fallback):
+    if request.POST.get("cancel_csv_duplicates") != "1":
+        return None
+    pending = request.session.pop(_CSV_UPLOAD_PENDING_KEY, None) or {}
+    request.session.modified = True
+    return HttpResponseRedirect(pending.get("referer") or fallback)
+
+
+def load_confirmed_csv_upload(request, *, kind, institute_id):
+    """Return the saved file after the user confirms, or None when this is a new upload."""
+    if request.POST.get("confirm_csv_duplicates") != "1":
+        return None
+    pending = request.session.pop(_CSV_UPLOAD_PENDING_KEY, None)
+    request.session.modified = True
+    if (
+        not isinstance(pending, dict)
+        or pending.get("kind") != kind
+        or int(pending.get("institute_id") or 0) != int(institute_id)
+    ):
+        return CSV_UPLOAD_CONFIRM_INVALID
+    return pending
+
+
+def hold_csv_upload_for_duplicate_confirm(request, *, kind, institute, rows, referer, extra=None):
+    """Show in-file duplicate emails and wait. Nothing is saved until confirm."""
+    groups = csv_file_email_duplicates(rows)
+    if not groups:
+        return None
+    extra = extra or {}
+    request.session[_CSV_UPLOAD_PENDING_KEY] = {
+        "kind": kind,
+        "institute_id": institute.id,
+        "rows": rows,
+        "referer": referer,
+        "extra": extra,
+    }
+    request.session.modified = True
+    students = []
+    for group in groups:
+        students.extend(group["students"])
+    return render(
+        request,
+        "template_v2/institute/csv_upload_duplicate_confirm.html",
+        {
+            "duplicate_students": students,
+            "duplicate_student_count": len(students),
+            "duplicate_email_count": len(groups),
+            "total_rows": len(rows),
+            "institute_id": institute.id,
+            "form_action": request.path,
+            "education_level": extra.get("education_level") or "",
+            "package_code": extra.get("package_code") or "",
+        },
+    )
+
+
+def flash_csv_preflight_block(request, errors):
+    """One message. Nothing is written when this is shown."""
+    parts = ["Upload not saved. Fix these rows, then upload the file again."]
+    for err in errors[:12]:
+        row = err.get("row")
+        name = (err.get("name") or "").strip()
+        reason = err.get("reason") or "Invalid row"
+        who = f"Row {row} {name}".strip() if row else ""
+        parts.append(f"{who}: {reason}".strip() if who else reason)
+    extra = len(errors) - 12
+    if extra > 0:
+        parts.append(f"and {extra} more.")
+    messages.error(request, " ".join(parts))
+
+
 def user_can_bulk_upload_students_for_institute(request, institute) -> bool:
     """CSV bulk-upload permission aligned with roster/API institute scope."""
     if not getattr(request, "user", None) or not request.user.is_authenticated:
@@ -669,6 +989,7 @@ def flash_csv_student_upload_summary(
     missing_fields=0,
     no_credits=0,
     other_errors=0,
+    email_changes=None,
 ):
     """One toast for the whole CSV instead of a banner per skipped email."""
     if processed <= 0:
@@ -687,6 +1008,15 @@ def flash_csv_student_upload_summary(
         parts.append(f"{other_errors} other error(s)")
 
     summary = f"Total {processed} uploaded: " + ", ".join(parts) + "."
+    changes = email_changes or []
+    if changes:
+        shown = [
+            f"Row {c.get('row')} {c.get('name')} saved as {c.get('email')} ({c.get('used_by')} already had that email)"
+            for c in changes[:8]
+        ]
+        summary += " " + " ".join(shown)
+        if len(changes) > 8:
+            summary += f" and {len(changes) - 8} more."
     if created:
         messages.success(request, summary)
     else:
@@ -730,6 +1060,154 @@ def scoped_student_management_for_dashboard(request):
     if request.user.user_type == choices.UserType.INSTITUTEGROUPADMIN:
         return student_management_for_institute_group_admin(request.user)
     return get_students_by_role(request.user, counselor=None, institute=None)
+
+
+def login_sheet_class(student_management):
+    """Class label for the login sheet, with stream when the class has one."""
+    sm = student_management
+    if sm is None:
+        return ""
+    try:
+        label = (sm.display_class_label() or "").strip()
+    except Exception:
+        label = ""
+    section = getattr(sm, "class_and_section", None)
+    stream = (getattr(section, "stream", None) or "").strip() if section else ""
+    if stream and stream.lower() not in label.lower():
+        label = "{} · {}".format(label, stream) if label else stream
+    return label
+
+
+def _login_sheet_sort_key(student_management):
+    """Class number, then stream, then name, so the sheet is grouped by class."""
+    from core.psychometric_grade import _parse_class_number
+
+    sm = student_management
+    section = getattr(sm, "class_and_section", None) if sm is not None else None
+    raw_class = (getattr(section, "class_and_section", None) or "").strip() if section else ""
+    number = _parse_class_number(raw_class)
+    stream = (getattr(section, "stream", None) or "").strip().lower() if section else ""
+    stu = getattr(sm, "student", None) if sm is not None else None
+    name = (getattr(stu, "name", None) or "").strip().lower() if stu else ""
+    return (
+        0 if number is not None else 1,
+        number if number is not None else 0,
+        stream,
+        name,
+        getattr(sm, "id", 0) or 0,
+    )
+
+
+def marketing_student_login_csv_response(request):
+    """
+    CSV of one school's filtered students for the marketing admin.
+    Saved passwords cannot be read back, so each row gets a new password
+    and that password is written in the file.
+    """
+    import csv
+    import io
+    import random
+
+    user = request.user
+    if getattr(user, "user_type", None) != choices.UserType.MARKETINGGROUPADMIN:
+        return HttpResponse("Not allowed.", status=403)
+
+    institute = _resolve_dashboard_institute_from_request(request)
+    if institute is None or (request.GET.get("institute_name") or "").strip():
+        return HttpResponse("Select one school and clear the institute name filter before downloading logins.", status=400)
+
+    qs = (
+        scoped_student_management_for_dashboard(request)
+        .select_related("student", "class_and_section", "institute")
+    )
+    filtered = apply_student_filters(qs, request, results_data=None)
+    if not hasattr(filtered, "filter"):
+        filtered = qs
+    stream_filter = (request.GET.get("stream") or "").strip()
+    if stream_filter:
+        filtered = filtered.filter(class_and_section__stream=stream_filter)
+
+    test_taken_filter = (request.GET.get("test_taken") or "").strip()
+    if test_taken_filter:
+        from core.student_psychometric_metrics import (
+            student_management_psychometric_complete_exists,
+        )
+        from app_post_matric.models import TestSession as PostMatricTestSession
+
+        completed_exists = student_management_psychometric_complete_exists()
+        any_legacy_attempt = Exists(
+            TestCompletion.objects.filter(user_id=OuterRef("student_id")).filter(
+                Q(test1_complete=True)
+                | Q(test2_complete=True)
+                | Q(test3_complete=True)
+                | Q(numerical_complete=True)
+                | Q(verbal_complete=True)
+                | Q(logical_complete=True)
+                | Q(emotional_complete=True)
+                | Q(machanical_complete=True)
+                | Q(language_complete=True)
+                | Q(spatial_complete=True)
+            )
+        )
+        any_post_attempt = Exists(
+            PostMatricTestSession.objects.filter(
+                user_id=OuterRef("student_id"), is_completed=True
+            )
+        )
+        any_attempt = any_legacy_attempt | any_post_attempt
+        if test_taken_filter == "Yes":
+            filtered = filtered.filter(completed_exists)
+        elif test_taken_filter == "No":
+            filtered = filtered.filter(~any_attempt)
+        elif test_taken_filter == "In Progress":
+            filtered = filtered.filter(any_attempt).filter(~completed_exists)
+
+    filtered = filtered.exclude(student__is_demo_account=True).exclude(
+        student__is_system_demo=True
+    )
+
+    sheet_rows = []
+    for sm in filtered:
+        stu = sm.student
+        if (
+            not stu
+            or not (stu.email or "").strip()
+            or getattr(stu, "is_demo_account", False)
+            or getattr(stu, "is_system_demo", False)
+        ):
+            continue
+        sheet_rows.append(sm)
+    sheet_rows.sort(key=_login_sheet_sort_key)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Name", "class", "Login", "Password"])
+    with transaction.atomic():
+        for sm in sheet_rows:
+            stu = sm.student
+            if (
+                not stu
+                or not (stu.email or "").strip()
+                or getattr(stu, "is_demo_account", False)
+                or getattr(stu, "is_system_demo", False)
+            ):
+                continue
+            password = "".join(str(random.randint(0, 9)) for _ in range(6))
+            stu.set_password(password)
+            stu.save(update_fields=["password"])
+            email = (stu.email or "").strip()
+            writer.writerow([
+                (stu.name or "").strip(),
+                login_sheet_class(sm),
+                email,
+                password,
+            ])
+        payload = buf.getvalue()
+
+    filename = "{}-student-logins.csv".format(institute.slug or "school")
+    response = HttpResponse(payload, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="{}"'.format(filename)
+    return response
 
 
 def _ttv2_marketing_counselor_followups_response(request, group_admin):
@@ -3029,7 +3507,10 @@ class MarketingGroupDashboardView(TemplateView):
         # Check if this is an AJAX request for specific data
         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
         data_type = request.GET.get('data_type', '')
-        
+
+        if (request.GET.get("download_login") or "").strip() == "1":
+            return marketing_student_login_csv_response(request)
+
         if is_ajax and data_type == 'students_analytics':
             group_admin = request.user
             qs = StudentManagement.objects.filter(
@@ -7566,171 +8047,153 @@ class InstituteCsvStudentCreateView(TemplateView):
             messages.error(request, _block)
             return HttpResponseRedirect(referer)
 
-        csv_file = request.FILES.get("stu_file")
-        if not csv_file:
-            messages.error(request, "No file uploaded")
-            return HttpResponseRedirect(referer)
+        cancelled = csv_upload_cancel_redirect(request, referer)
+        if cancelled is not None:
+            return cancelled
 
-        file_content = csv_file.read()
-        try:
-            csvfile = file_content.decode("utf-8").splitlines()
-        except UnicodeDecodeError:
+        pending = load_confirmed_csv_upload(request, kind="matric", institute_id=institute.id)
+        if pending is CSV_UPLOAD_CONFIRM_INVALID:
+            messages.error(request, "This upload confirmation expired. Choose the file and upload it again.")
+            return HttpResponseRedirect(referer)
+        if pending:
+            parsed = list(pending.get("rows") or [])
+            referer = pending.get("referer") or referer
+        else:
+            csv_file = request.FILES.get("stu_file")
+            if not csv_file:
+                messages.error(request, "No file uploaded")
+                return HttpResponseRedirect(referer)
+
+            file_content = csv_file.read()
             try:
-                csvfile = file_content.decode("utf-8-sig").splitlines()
-            except Exception:
-                csvfile = file_content.decode("latin-1").splitlines()
+                csvfile = file_content.decode("utf-8").splitlines()
+            except UnicodeDecodeError:
+                try:
+                    csvfile = file_content.decode("utf-8-sig").splitlines()
+                except Exception:
+                    csvfile = file_content.decode("latin-1").splitlines()
 
-        stu_file = csv.reader(csvfile)
+            stu_file = csv.reader(csvfile)
 
-        try:
-            header_raw = next(stu_file)
-            header = [h.strip().lower() for h in header_raw]
-        except StopIteration:
-            messages.error(request, "CSV file is empty")
-            return HttpResponseRedirect(referer)
+            try:
+                header_raw = next(stu_file)
+                header = [h.strip().lower() for h in header_raw]
+            except StopIteration:
+                messages.error(request, "CSV file is empty")
+                return HttpResponseRedirect(referer)
 
-        required_headers = ["name", "mobile", "class_and_section"]
-        missing_headers = [h for h in required_headers if h not in header]
-        if missing_headers:
-            messages.error(
-                request,
-                "CSV file is missing required columns: "
-                + ", ".join(missing_headers)
-                + ". Required columns are: name, mobile, class_and_section. Email is optional.",
+            required_headers = ["name", "mobile", "class_and_section"]
+            missing_headers = [h for h in required_headers if h not in header]
+            if missing_headers:
+                messages.error(
+                    request,
+                    "CSV file is missing required columns: "
+                    + ", ".join(missing_headers)
+                    + ". Required columns are: name, mobile, class_and_section. Email is optional.",
+                )
+                return HttpResponseRedirect(referer)
+
+            parsed = []
+            row_number = 1
+            default_package_code = (request.POST.get('psychometric_package') or '').strip()
+            for stu in stu_file:
+                row_number += 1
+                if not any(stu):
+                    continue
+                stu_d = {
+                    header[i]: s.strip() if s and s.strip() else None
+                    for i, s in enumerate(stu)
+                    if i < len(header)
+                }
+                stu_name = stu_d.get("name")
+                stu_email = stu_d.get("email")
+                if not stu_email:
+                    suffix = str(random.randint(1000, 9999))
+                    if stu_name:
+                        stu_email = f"{stu_name.lower().replace(' ', '_')}_{suffix}@yopmail.com"
+                    else:
+                        stu_email = f"student_{suffix}@yopmail.com"
+                parsed.append({
+                    "row_number": row_number,
+                    "name": stu_name,
+                    "email": stu_email,
+                    "mobile": _normalize_csv_mobile_digits(stu_d.get("mobile")),
+                    "class_section": stu_d.get("class_and_section"),
+                    "package_code": (
+                        stu_d.get("package_code")
+                        or stu_d.get("psychometric_package")
+                        or default_package_code
+                        or ""
+                    ).strip(),
+                })
+
+        plan = preflight_student_csv_rows(
+            parsed,
+            require_class=True,
+            credits_left=institute.get_current_credits_count(),
+        )
+        if plan["errors"]:
+            request.session.pop(_CSV_UPLOAD_PENDING_KEY, None)
+            flash_csv_preflight_block(request, plan["errors"])
+            create_institute_log.delay(
+                institute.id,
+                [e.get("reason") for e in plan["errors"]],
+                len(parsed),
             )
             return HttpResponseRedirect(referer)
+        if not pending:
+            held = hold_csv_upload_for_duplicate_confirm(
+                request,
+                kind="matric",
+                institute=institute,
+                rows=parsed,
+                referer=referer,
+                extra={"package_code": (request.POST.get("psychometric_package") or "").strip()},
+            )
+            if held is not None:
+                return held
 
-        error_list = []
-        email_list = []
-        row_number = 1
         imported_ok = 0
-        already_exist = 0
-        invalid_email = 0
-        invalid_mobile = 0
-        missing_fields_count = 0
-        no_credits = 0
         other_errors = 0
-        default_package_code = (request.POST.get('psychometric_package') or '').strip()
+        error_list = []
+        logo_url = _institute_logo_url_safe(institute)
+        for row in plan["create"]:
+            cas, _cas = _resolve_class_and_section(row["class_section"])
+            password = "".join(str(random.randint(0, 9)) for _ in range(6))
+            student = User.create_user(
+                name=row["name"],
+                mobile=row["mobile"],
+                email=row["email"],
+                password=password,
+            )
+            stu_manage = StudentManagement(
+                institute=institute,
+                student=student,
+                class_and_section=cas,
+            )
+            stu_manage.save()
+            from institute.psychometric_packages import try_assign_package_code
+            ok_pkg, pkg_msg = try_assign_package_code(
+                institute, student, row.get("package_code") or "", assigned_by=request.user
+            )
+            if not ok_pkg and pkg_msg:
+                other_errors += 1
+                error_list.append(f'{row["email"]}: {pkg_msg}')
+            create_student_and_send_mail.delay(
+                stu_manage.id, row["email"], password, institute.name, logo_url
+            )
+            imported_ok += 1
+        if imported_ok:
+            update_student_data.delay(institute.id, institute.name)
 
-        for stu in stu_file:
-            row_number += 1
-            if not any(stu) or len(stu) == 0:
-                continue
-
-            email_list.append(stu)
-            stu_d = {
-                header[i]: s.strip() if s and s.strip() else None
-                for i, s in enumerate(stu)
-                if i < len(header)
-            }
-            stu_name = stu_d.get("name")
-            stu_mobile_norm = _normalize_csv_mobile_digits(stu_d.get("mobile"))
-            stu_email = stu_d.get("email")
-            class_section = stu_d.get("class_and_section")
-
-            if not stu_email:
-                random_number = str(random.randint(1000, 9999))
-                if stu_name:
-                    stu_email = (
-                        f"{stu_name.lower().replace(' ', '_')}_{random_number}@yopmail.com"
-                    )
-                else:
-                    stu_email = f"student_{random_number}@yopmail.com"
-
-            if stu_name and stu_email and stu_mobile_norm and class_section:
-                stu_exist = User.objects.filter(email=stu_email).exists()
-                stu_em = re.match(evalid, stu_email)
-                stu_mob_ok = _csv_indian_mobile_ok(stu_mobile_norm)
-                if (
-                    institute.is_valid_credit_count()
-                    and stu_em
-                    and stu_mob_ok
-                    and class_section
-                    and not stu_exist
-                ):
-                    cas, _cas = _resolve_class_and_section(class_section)
-
-                    password = "".join([str(random.randint(0, 9)) for _ in range(6)])
-                    user_dict = {
-                        "name": stu_name,
-                        "mobile": stu_mobile_norm,
-                        "email": stu_email,
-                        "password": password,
-                    }
-                    student = User.create_user(**user_dict)
-                    stu_manage = StudentManagement(
-                        institute=institute,
-                        student=student,
-                        class_and_section=cas,
-                    )
-                    stu_manage.save()
-                    package_code = (
-                        stu_d.get('package_code')
-                        or stu_d.get('psychometric_package')
-                        or default_package_code
-                        or ''
-                    ).strip()
-                    from institute.psychometric_packages import try_assign_package_code
-                    ok_pkg, pkg_msg = try_assign_package_code(
-                        institute, student, package_code, assigned_by=request.user
-                    )
-                    if not ok_pkg and pkg_msg:
-                        other_errors += 1
-                        error_list.append(f'{stu_email}: {pkg_msg}')
-                    update_student_data.delay(institute.id, institute.name)
-                    create_student_and_send_mail.delay(
-                        stu_manage.id,
-                        stu_email,
-                        password,
-                        institute.name,
-                        _institute_logo_url_safe(institute),
-                    )
-                    imported_ok += 1
-                else:
-                    if stu_exist:
-                        already_exist += 1
-                        error_list.append(stu_email)
-                    elif not institute.is_valid_credit_count():
-                        no_credits += 1
-                        error_list.append(stu_email)
-                    elif not stu_em:
-                        invalid_email += 1
-                        error_list.append(stu_email)
-                    elif not stu_mob_ok:
-                        invalid_mobile += 1
-                        error_list.append(str(stu_mobile_norm))
-                    elif not class_section:
-                        missing_fields_count += 1
-                        error_list.append(stu_email)
-                    else:
-                        other_errors += 1
-                        error_list.append(stu_email)
-            else:
-                missing_fields = []
-                if not stu_name:
-                    missing_fields.append("name")
-                if not stu_mobile_norm:
-                    missing_fields.append("mobile")
-                if not class_section:
-                    missing_fields.append("class_and_section")
-
-                missing_fields_count += 1
-                error_list.append(
-                    f"Row {row_number}: Missing required fields - "
-                    + ", ".join(missing_fields)
-                )
-
-        create_institute_log.delay(institute.id, error_list, len(email_list))
+        create_institute_log.delay(institute.id, error_list, len(parsed))
         flash_csv_student_upload_summary(
             request,
-            processed=len(email_list),
+            processed=len(parsed),
             created=imported_ok,
-            already_exist=already_exist,
-            invalid_email=invalid_email,
-            invalid_mobile=invalid_mobile,
-            missing_fields=missing_fields_count,
-            no_credits=no_credits,
+            already_exist=len(plan["already"]),
             other_errors=other_errors,
+            email_changes=plan.get("email_changes"),
         )
 
         return HttpResponseRedirect(referer)
@@ -7779,179 +8242,159 @@ class InstitutePostMatricCsvStudentCreateView(TemplateView):
             messages.error(request, _block)
             return HttpResponseRedirect(referer)
 
-        csv_file = request.FILES.get("stu_file")
-        if not csv_file:
-            messages.error(request, "No file uploaded")
-            return HttpResponseRedirect(referer)
+        cancelled = csv_upload_cancel_redirect(request, referer)
+        if cancelled is not None:
+            return cancelled
 
-        file_content = csv_file.read()
-        try:
-            csvfile = file_content.decode("utf-8").splitlines()
-        except UnicodeDecodeError:
+        pending = load_confirmed_csv_upload(request, kind="postmatric", institute_id=institute.id)
+        if pending is CSV_UPLOAD_CONFIRM_INVALID:
+            messages.error(request, "This upload confirmation expired. Choose the file and upload it again.")
+            return HttpResponseRedirect(referer)
+        if pending:
+            parsed = list(pending.get("rows") or [])
+            referer = pending.get("referer") or referer
+        else:
+            csv_file = request.FILES.get("stu_file")
+            if not csv_file:
+                messages.error(request, "No file uploaded")
+                return HttpResponseRedirect(referer)
+
+            file_content = csv_file.read()
             try:
-                csvfile = file_content.decode("utf-8-sig").splitlines()
-            except Exception:
-                csvfile = file_content.decode("latin-1").splitlines()
+                csvfile = file_content.decode("utf-8").splitlines()
+            except UnicodeDecodeError:
+                try:
+                    csvfile = file_content.decode("utf-8-sig").splitlines()
+                except Exception:
+                    csvfile = file_content.decode("latin-1").splitlines()
 
-        stu_file = csv.reader(csvfile)
+            stu_file = csv.reader(csvfile)
 
-        try:
-            header_raw = next(stu_file)
-            header = [h.strip().lower() for h in header_raw]
-        except StopIteration:
-            messages.error(request, "CSV file is empty")
-            return HttpResponseRedirect(referer)
+            try:
+                header_raw = next(stu_file)
+                header = [h.strip().lower() for h in header_raw]
+            except StopIteration:
+                messages.error(request, "CSV file is empty")
+                return HttpResponseRedirect(referer)
 
-        required_headers = ["name", "mobile", "class_and_section"]
-        missing_headers = [h for h in required_headers if h not in header]
-        if missing_headers:
-            messages.error(
-                request,
-                "CSV file is missing required columns: "
-                + ", ".join(missing_headers)
-                + ". Required columns are: name, mobile, class_and_section. Email and gender are optional.",
+            required_headers = ["name", "mobile", "class_and_section"]
+            missing_headers = [h for h in required_headers if h not in header]
+            if missing_headers:
+                messages.error(
+                    request,
+                    "CSV file is missing required columns: "
+                    + ", ".join(missing_headers)
+                    + ". Required columns are: name, mobile, class_and_section. Email and gender are optional.",
+                )
+                return HttpResponseRedirect(referer)
+
+            parsed = []
+            row_number = 1
+            default_package_code = (request.POST.get('psychometric_package') or '').strip()
+            for stu in stu_file:
+                row_number += 1
+                if not any(stu):
+                    continue
+                stu_d = {
+                    header[i]: s.strip() if s and s.strip() else None
+                    for i, s in enumerate(stu)
+                    if i < len(header)
+                }
+                stu_name = stu_d.get("name")
+                stu_email = stu_d.get("email")
+                if not stu_email:
+                    suffix = str(random.randint(1000, 9999))
+                    if stu_name:
+                        stu_email = f"{stu_name.lower().replace(' ', '_')}_{suffix}@yopmail.com"
+                    else:
+                        stu_email = f"student_{suffix}@yopmail.com"
+                parsed.append({
+                    "row_number": row_number,
+                    "name": stu_name,
+                    "email": stu_email,
+                    "mobile": _normalize_csv_mobile_digits(stu_d.get("mobile")),
+                    "class_section": stu_d.get("class_and_section"),
+                    "stream": stu_d.get("stream"),
+                    "gender": stu_d.get("gender"),
+                    "package_code": (
+                        stu_d.get("package_code")
+                        or stu_d.get("psychometric_package")
+                        or default_package_code
+                        or ""
+                    ).strip(),
+                })
+
+        plan = preflight_student_csv_rows(
+            parsed,
+            require_class=True,
+            credits_left=institute.get_current_credits_count(),
+        )
+        if plan["errors"]:
+            request.session.pop(_CSV_UPLOAD_PENDING_KEY, None)
+            flash_csv_preflight_block(request, plan["errors"])
+            create_institute_log.delay(
+                institute.id,
+                [e.get("reason") for e in plan["errors"]],
+                len(parsed),
             )
             return HttpResponseRedirect(referer)
+        if not pending:
+            held = hold_csv_upload_for_duplicate_confirm(
+                request,
+                kind="postmatric",
+                institute=institute,
+                rows=parsed,
+                referer=referer,
+                extra={"package_code": (request.POST.get("psychometric_package") or "").strip()},
+            )
+            if held is not None:
+                return held
 
-        error_list = []
-        email_list = []
-        row_number = 1
         imported_ok = 0
-        already_exist = 0
-        invalid_email = 0
-        invalid_mobile = 0
-        missing_fields_count = 0
-        no_credits = 0
         other_errors = 0
-        default_package_code = (request.POST.get('psychometric_package') or '').strip()
+        error_list = []
+        logo_url = _institute_logo_url_safe(institute)
+        for row in plan["create"]:
+            cas, _cas = _resolve_class_and_section(row["class_section"], row.get("stream"))
+            password = "".join(str(random.randint(0, 9)) for _ in range(6))
+            student = User.create_user(
+                name=row["name"],
+                mobile=row["mobile"],
+                email=row["email"],
+                password=password,
+            )
+            user_profile, _created = UserProfile.objects.get_or_create(user=student)
+            if row.get("gender"):
+                user_profile.gender = get_gender_value(row.get("gender"))
+                user_profile.save()
+            stu_manage = StudentManagement(
+                institute=institute,
+                student=student,
+                class_and_section=cas,
+            )
+            stu_manage.save()
+            from institute.psychometric_packages import try_assign_package_code
+            ok_pkg, pkg_msg = try_assign_package_code(
+                institute, student, row.get("package_code") or "", assigned_by=request.user
+            )
+            if not ok_pkg and pkg_msg:
+                other_errors += 1
+                error_list.append(f'{row["email"]}: {pkg_msg}')
+            create_student_and_send_mail.delay(
+                stu_manage.id, row["email"], password, institute.name, logo_url
+            )
+            imported_ok += 1
+        if imported_ok:
+            update_student_data.delay(institute.id, institute.name)
 
-        for stu in stu_file:
-            row_number += 1
-            if not any(stu) or len(stu) == 0:
-                continue
-
-            email_list.append(stu)
-            stu_d = {
-                header[i]: s.strip() if s and s.strip() else None
-                for i, s in enumerate(stu)
-                if i < len(header)
-            }
-            stu_name = stu_d.get("name")
-            stu_mobile_norm = _normalize_csv_mobile_digits(stu_d.get("mobile"))
-            stu_email = stu_d.get("email")
-            stu_gender = stu_d.get("gender")
-            class_section_stream = stu_d.get("stream")
-            class_section = stu_d.get("class_and_section")
-
-            if not stu_email:
-                random_number = str(random.randint(1000, 9999))
-                if stu_name:
-                    stu_email = (
-                        f"{stu_name.lower().replace(' ', '_')}_{random_number}@yopmail.com"
-                    )
-                else:
-                    stu_email = f"student_{random_number}@yopmail.com"
-
-            if stu_name and stu_email and stu_mobile_norm and class_section:
-                stu_exist = User.objects.filter(email=stu_email).exists()
-                stu_em = re.match(evalid, stu_email)
-                stu_mob_ok = _csv_indian_mobile_ok(stu_mobile_norm)
-                if (
-                    institute.is_valid_credit_count()
-                    and stu_em
-                    and stu_mob_ok
-                    and class_section
-                    and not stu_exist
-                ):
-                    cas, _cas = _resolve_class_and_section(class_section, class_section_stream)
-
-                    password = "".join([str(random.randint(0, 9)) for _ in range(6)])
-                    user_dict = {
-                        "name": stu_name,
-                        "mobile": stu_mobile_norm,
-                        "email": stu_email,
-                        "password": password,
-                    }
-                    student = User.create_user(**user_dict)
-                    user_profile, _created = UserProfile.objects.get_or_create(user=student)
-                    if stu_gender:
-                        stu_gender_raw = stu_d.get("gender")
-                        gv = get_gender_value(stu_gender_raw)
-                        user_profile.gender = gv
-                        user_profile.save()
-                    stu_manage = StudentManagement(
-                        institute=institute,
-                        student=student,
-                        class_and_section=cas,
-                    )
-                    stu_manage.save()
-                    package_code = (
-                        stu_d.get('package_code')
-                        or stu_d.get('psychometric_package')
-                        or default_package_code
-                        or ''
-                    ).strip()
-                    from institute.psychometric_packages import try_assign_package_code
-                    ok_pkg, pkg_msg = try_assign_package_code(
-                        institute, student, package_code, assigned_by=request.user
-                    )
-                    if not ok_pkg and pkg_msg:
-                        other_errors += 1
-                        error_list.append(f'{stu_email}: {pkg_msg}')
-                    update_student_data.delay(institute.id, institute.name)
-                    create_student_and_send_mail.delay(
-                        stu_manage.id,
-                        stu_email,
-                        password,
-                        institute.name,
-                        _institute_logo_url_safe(institute),
-                    )
-                    imported_ok += 1
-                else:
-                    if stu_exist:
-                        already_exist += 1
-                        error_list.append(stu_email)
-                    elif not institute.is_valid_credit_count():
-                        no_credits += 1
-                        error_list.append(stu_email)
-                    elif not stu_em:
-                        invalid_email += 1
-                        error_list.append(stu_email)
-                    elif not stu_mob_ok:
-                        invalid_mobile += 1
-                        error_list.append(str(stu_mobile_norm))
-                    elif not class_section:
-                        missing_fields_count += 1
-                        error_list.append(stu_email)
-                    else:
-                        other_errors += 1
-                        error_list.append(stu_email)
-            else:
-                missing_fields = []
-                if not stu_name:
-                    missing_fields.append("name")
-                if not stu_mobile_norm:
-                    missing_fields.append("mobile")
-                if not class_section:
-                    missing_fields.append("class_and_section")
-
-                missing_fields_count += 1
-                error_list.append(
-                    f"Row {row_number}: Missing required fields - "
-                    + ", ".join(missing_fields)
-                )
-
-        create_institute_log.delay(institute.id, error_list, len(email_list))
+        create_institute_log.delay(institute.id, error_list, len(parsed))
         flash_csv_student_upload_summary(
             request,
-            processed=len(email_list),
+            processed=len(parsed),
             created=imported_ok,
-            already_exist=already_exist,
-            invalid_email=invalid_email,
-            invalid_mobile=invalid_mobile,
-            missing_fields=missing_fields_count,
-            no_credits=no_credits,
+            already_exist=len(plan["already"]),
             other_errors=other_errors,
+            email_changes=plan.get("email_changes"),
         )
 
         return HttpResponseRedirect(referer)
