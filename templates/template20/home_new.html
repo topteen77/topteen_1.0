@@ -11,7 +11,11 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
 {% block bodyclass %}no-scrollbar overflow-x-hidden{% endblock %}
 
 {% block additionalcss %}
+{% if homepage_popup.display_mode == 'image' and homepage_popup.image %}
+<link rel="stylesheet" href="{{ static('css_new/homepage-image-popup.css') }}?v=1">
+{% elif homepage_popup.display_mode == 'builtin' %}
 <link rel="stylesheet" href="{{ static('css_new/career-battle-popup.css') }}?v=6">
+{% endif %}
 <link rel="stylesheet" href="{{ static('css_new/skilllab-course-finder.css') }}">
 <style>
   /* College Readiness cards — match Skill Lab listing badge layout */
@@ -1216,7 +1220,11 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
     </div>
   </section>
   <!-- FAQ Section -->
+  {% if homepage_popup.display_mode == 'image' and homepage_popup.image %}
+  {% include 'template20/includes/homepage_image_popup.html' %}
+  {% elif homepage_popup.display_mode == 'builtin' %}
   {% include 'template20/includes/career_battle_popup.html' %}
+  {% endif %}
 
 {% endblock %}
 
@@ -1341,5 +1349,9 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
     }
   });
 </script>
+{% if homepage_popup.display_mode == 'image' and homepage_popup.image %}
+<script src="{{ static('js_new/homepageImagePopup.js') }}?v=1"></script>
+{% elif homepage_popup.display_mode == 'builtin' %}
 <script src="{{ static('js_new/careerBattlePopup.js') }}?v=20260803-login1"></script>
+{% endif %}
 {% endblock %}

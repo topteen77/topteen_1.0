@@ -2036,6 +2036,96 @@ class UserAIFeatureUsage(models.Model):
         return f"AI feature usage user={self.user_id}"
 
 
+HOME_ANON_HTML_CACHE_KEY = 'home:anon:html:v3'
+HOME_ANON_HTML_LOCK_KEY = 'home:anon:html:lock'
+
+
+def clear_home_anon_html_cache():
+    """Drop the shared anonymous homepage HTML so popup changes show immediately."""
+    try:
+        cache.delete(HOME_ANON_HTML_CACHE_KEY)
+        cache.delete(HOME_ANON_HTML_LOCK_KEY)
+    except Exception:
+        pass
+
+
+def homepage_popup_image_path(instance, filename):
+    return 'upload/core/homepage_popups/{0}'.format(filename)
+
+
+class HomepagePopup(models.Model):
+    """
+    One homepage overlay. Career Battle uses the built-in layout.
+    E-Summit (and later promos) use an uploaded image. Only one row stays active.
+    """
+
+    SLUG_CAREER_BATTLE = 'career_battle'
+    SLUG_ESUMMIT = 'esummit'
+    SLUG_CHOICES = (
+        (SLUG_CAREER_BATTLE, 'Career Battle'),
+        (SLUG_ESUMMIT, 'E-Summit'),
+    )
+    DISPLAY_BUILTIN = 'builtin'
+    DISPLAY_IMAGE = 'image'
+    DISPLAY_CHOICES = (
+        (DISPLAY_BUILTIN, 'Built-in Career Battle layout'),
+        (DISPLAY_IMAGE, 'Image overlay'),
+    )
+
+    slug = models.CharField(max_length=40, unique=True, choices=SLUG_CHOICES)
+    name = models.CharField(max_length=120)
+    is_active = models.BooleanField(
+        default=False,
+        help_text='Only one homepage popup can be on. Turning this on switches the other off.',
+    )
+    display_mode = models.CharField(
+        max_length=20,
+        choices=DISPLAY_CHOICES,
+        default=DISPLAY_IMAGE,
+        help_text='Career Battle uses the built-in layout. E-Summit uses the uploaded image.',
+    )
+    image = models.ImageField(
+        upload_to=homepage_popup_image_path,
+        blank=True,
+        help_text='Poster shown in the image overlay. Required to turn an image popup on.',
+    )
+    link_url = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text='Optional. Clicking the image opens this URL. Leave blank for no link.',
+    )
+    sort_order = models.PositiveSmallIntegerField(
+        default=1,
+        help_text='If more than one is active before save, the lowest number is preferred.',
+    )
+    created = models.DateTimeField(auto_now_add=True)
+    modified = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('sort_order', 'id')
+        verbose_name = 'Homepage popup'
+        verbose_name_plural = 'Homepage popups'
+
+    def __str__(self):
+        state = 'on' if self.is_active else 'off'
+        return f'{self.name} ({state})'
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.is_active:
+            HomepagePopup.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
+        clear_home_anon_html_cache()
+
+    @classmethod
+    def current(cls):
+        """Active popup to render. Image popups with no file are skipped."""
+        for popup in cls.objects.filter(is_active=True).order_by('sort_order', 'id'):
+            if popup.display_mode == cls.DISPLAY_IMAGE and not popup.image:
+                continue
+            return popup
+        return None
+
+
 # --- Invalidate stored accordion validation when inline DB sections change ---
 @receiver(post_save, sender=EntranceTestPrepExamSection)
 @receiver(post_delete, sender=EntranceTestPrepExamSection)

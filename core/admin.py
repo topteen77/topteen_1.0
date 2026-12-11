@@ -71,6 +71,7 @@ from .models import (
     URLIndexRule,
     ScannedURL,
     GeneratedPage,
+    HomepagePopup,
 )
 # Register your models here.
 
@@ -1217,6 +1218,79 @@ class DashboardStreakConfigAdmin(admin.ModelAdmin):
         return not DashboardStreakConfig.objects.exists()
     def has_delete_permission(self, request, obj=None):
         return True
+
+
+class HomepagePopupAdminForm(forms.ModelForm):
+    class Meta:
+        model = HomepagePopup
+        fields = '__all__'
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('is_active') and cleaned.get('display_mode') == HomepagePopup.DISPLAY_IMAGE:
+            image = cleaned.get('image')
+            cleared = image is False
+            has_existing = bool(
+                not cleared and self.instance and self.instance.pk and self.instance.image
+            )
+            if not image and not has_existing:
+                raise ValidationError('Upload an image before turning on an image popup.')
+        return cleaned
+
+
+@admin.register(HomepagePopup)
+class HomepagePopupAdmin(admin.ModelAdmin):
+    form = HomepagePopupAdminForm
+    list_display = ('name', 'slug', 'is_active', 'display_mode', 'image_thumbnail', 'sort_order', 'modified')
+    list_display_links = ('name', 'slug')
+    list_filter = ('is_active', 'display_mode')
+    ordering = ('sort_order', 'id')
+    readonly_fields = ('slug', 'image_preview', 'created', 'modified')
+    fieldsets = (
+        (None, {
+            'fields': ('name', 'slug', 'is_active', 'display_mode', 'sort_order'),
+            'description': (
+                'The homepage shows one popup. Career Battle uses the built-in layout. '
+                'E-Summit uses the uploaded poster. Turning one on switches the other off.'
+            ),
+        }),
+        ('Image overlay', {
+            'fields': ('image', 'image_preview', 'link_url'),
+            'description': 'Used when display mode is Image overlay. Replace the poster here when the campaign changes.',
+        }),
+        ('Timestamps', {
+            'fields': ('created', 'modified'),
+            'classes': ('collapse',),
+        }),
+    )
+
+    def has_add_permission(self, request):
+        return HomepagePopup.objects.count() < 2
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description='Image')
+    def image_thumbnail(self, obj):
+        if obj.image:
+            return format_html(
+                '<img src="{}" style="max-width:72px;max-height:48px;object-fit:cover;border-radius:4px;" />',
+                obj.image.url,
+            )
+        if obj.display_mode == HomepagePopup.DISPLAY_BUILTIN:
+            return 'Built-in'
+        return '—'
+
+    @admin.display(description='Preview')
+    def image_preview(self, obj):
+        if obj.image:
+            return format_html(
+                '<img src="{}" style="max-width:320px;height:auto;border-radius:8px;" />',
+                obj.image.url,
+            )
+        if obj.display_mode == HomepagePopup.DISPLAY_BUILTIN:
+            return 'Built-in Career Battle layout. No image is used.'
+        return 'No image uploaded yet.'
 
 
 admin.site.register(Configuration,ConfigurationAdmin)
