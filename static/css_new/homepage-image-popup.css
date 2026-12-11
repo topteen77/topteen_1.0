@@ -1,0 +1,71 @@
+.homepage-image-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  background: rgba(8, 12, 28, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+}
+
+.homepage-image-popup-dialog {
+  position: relative;
+  max-width: min(560px, 92vw);
+  animation: homepageImagePopupIn 0.35s ease;
+}
+
+.homepage-image-popup-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  background: #07111f;
+}
+
+.homepage-image-popup-link {
+  display: block;
+  line-height: 0;
+}
+
+.homepage-image-popup-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #1a1a1a;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  z-index: 2;
+}
+
+.homepage-image-popup-close:hover {
+  background: #f3f4f6;
+}
+
+@media (max-width: 640px) {
+  .homepage-image-popup-close {
+    top: 8px;
+    right: 8px;
+  }
+}
+
+@keyframes homepageImagePopupIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
