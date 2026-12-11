@@ -12,6 +12,7 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
 
 {% block additionalcss %}
 <link rel="stylesheet" href="{{ static('css_new/career-battle-popup.css') }}?v=6">
+<link rel="stylesheet" href="{{ static('css_new/event-poster-popup.css') }}?v=1">
 <link rel="stylesheet" href="{{ static('css_new/skilllab-course-finder.css') }}">
 <style>
   /* College Readiness cards — match Skill Lab listing badge layout */
@@ -1216,7 +1217,9 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
     </div>
   </section>
   <!-- FAQ Section -->
+  {# Career Battle promo stays in the page but data-inactive keeps it from opening. #}
   {% include 'template20/includes/career_battle_popup.html' %}
+  {% include 'template20/includes/event_poster_popup.html' %}
 
 {% endblock %}
 
@@ -1342,4 +1345,5 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
   });
 </script>
 <script src="{{ static('js_new/careerBattlePopup.js') }}?v=20260803-login1"></script>
+<script src="{{ static('js_new/eventPosterPopup.js') }}?v=1"></script>
 {% endblock %}
