@@ -37,11 +37,7 @@ from courses.documents import CourseDocument
 from careers.models import Videos,Career
 from colleges.models import College
 from .documents_filter import AllSearch
-from core.models import (
-    EntranceTestPrepExam,
-    HOME_ANON_HTML_CACHE_KEY,
-    HOME_ANON_HTML_LOCK_KEY,
-)
+from core.models import EntranceTestPrepExam
 from users.models import UserSearchHistory
 from django.shortcuts import HttpResponse,HttpResponseRedirect
 from skilllab.models import SkillLabCourse
@@ -56,7 +52,9 @@ from pathlib import Path
 
 # Anonymous homepage HTML is shared across all visitors (cookie-independent).
 # Django's cache_page keys on Vary: Cookie, so Locust/session cookies bust it under load.
+HOME_ANON_HTML_CACHE_KEY = 'home:anon:html:v2'
 HOME_ANON_HTML_CACHE_TTL = 900  # 15 minutes
+HOME_ANON_HTML_LOCK_KEY = 'home:anon:html:lock'
 HOME_ANON_HTML_LOCK_TTL = 45
 
 User = get_user_model()
@@ -308,17 +306,7 @@ class Home(TemplateView):
         }
         ctx.update(self._skilllab_featured_courses())
         ctx.update(self._home_video_context())
-        ctx['homepage_popup'] = self._homepage_popup()
         return ctx
-
-    def _homepage_popup(self):
-        from core.models import HomepagePopup
-
-        try:
-            return HomepagePopup.current()
-        except Exception:
-            logger.exception('Failed to load homepage popup')
-            return None
 
     def get(self, request, *args, **kwargs):
         return render(request, self.template_name, self.get_context(request, args, kwargs))

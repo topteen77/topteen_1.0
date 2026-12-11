@@ -175,12 +175,6 @@ CONFIGURATION_SECTIONS: list[HubSection] = [
         instruction="Start with Core website settings and Language bar. Use Configuration keys only for advanced toggles.",
         links=[
             _named("Core website settings", "admin:core_configuration_website_settings", "Feature toggles for the public site."),
-            _model(
-                "Homepage popups",
-                "core",
-                "HomepagePopup",
-                "Turn on Career Battle or the E-Summit image. Only one shows on the homepage.",
-            ),
             _named("Language bar settings", "admin:core_configuration_language_bar_settings", "Languages shown in the header selector."),
             _model("Configuration keys", "core", "Configuration", "Advanced key-value platform settings."),
             _model("Common FAQs", "core", "CommonFAQ", "FAQ entries shown across the website."),
