@@ -522,6 +522,15 @@
       cb.classList.add('hidden');
       cb.setAttribute('aria-hidden', 'true');
     }
+    if (typeof window.__ttHideEventPosterPopup === 'function') {
+      try { window.__ttHideEventPosterPopup(); } catch (e) {}
+    }
+    var eventPoster = document.getElementById('eventPosterPopup');
+    if (eventPoster) {
+      eventPoster.classList.add('d-none');
+      eventPoster.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('event-poster-open');
+    }
     var popup = document.getElementById('loginRequiredPopup');
     if (popup && !popup.classList.contains('show')) {
       if (typeof window.studentPopupReset === 'function') window.studentPopupReset();
