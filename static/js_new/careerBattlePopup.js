@@ -3,7 +3,7 @@
   const RETRY_MS = 4000;
 
   const popup = document.getElementById("careerBattleExitPopup");
-  if (!popup) {
+  if (!popup || popup.dataset.inactive === "true") {
     return;
   }
 

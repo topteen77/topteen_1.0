@@ -404,6 +404,26 @@ def contact_us(request):
     return render(request, template_name, ctx)
 
 
+def newsletter(request):
+    from django.middleware.csrf import get_token
+    ctx = {
+        "breadcrumb": get_breadcrumb([{"text": "Newsletter", "url": reverse("core:newsletter")}]),
+        "csrf_token": get_token(request),
+        "html_head": build_html_head(
+            title="The Career Compass Newsletter",
+            description="A fortnightly newsletter for students, parents, educators and counsellors. Browse the latest Career Compass editions.",
+        ),
+    }
+    return render(request, "template20/newsletter.html", ctx)
+
+
+def newsletter_edition(request, edition):
+    from django.http import Http404
+    if edition != "edition-01":
+        raise Http404("Newsletter edition not found")
+    return render(request, "template20/newsletter/edition-01.html")
+
+
 def generated_page_view(request, slug):
     """Serve a GeneratedPage by slug: HTML + CSS + JS in the page div."""
     page = get_object_or_404(GeneratedPage, slug=slug, is_active=True)
