@@ -187,8 +187,10 @@ class CounselorToolkitTests(TestCase):
         self.assertContains(locked, "Limited time")
         self.assertContains(locked, "₹2,000")
         self.assertContains(locked, "Apply")
-        self.assertContains(locked, "Recommended")
+        self.assertContains(locked, "Best value")
+        self.assertContains(locked, "Buy Counselor Toolkit")
         self.assertNotContains(locked, "auto-applied")
+        self.assertNotContains(locked, "Become practice-ready")
         self.assertNotContains(locked, "Introduction to TopTeen")
 
         applied = self.client.post(

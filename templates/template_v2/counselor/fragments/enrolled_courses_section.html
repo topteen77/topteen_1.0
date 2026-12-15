@@ -1,3 +1,7 @@
+{% set _all = enrolled_courses|default([]) %}
+{% set enrolled_only = _all|selectattr('enrolled')|list %}
+{% set available_only = _all|rejectattr('enrolled')|list %}
+
 <div class="ttv2-card ttv2-enrolled-courses-card">
   <div class="ttv2-enrolled-courses-head">
     <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true">
@@ -9,9 +13,9 @@
     </div>
   </div>
 
-  {% if enrolled_courses %}
+  {% if enrolled_only %}
     <div class="ttv2-enrolled-courses-list">
-      {% for c in enrolled_courses %}
+      {% for c in enrolled_only %}
         {% set _progress = c.progress_pct|default(0) %}
         {% set _cta = c.cta|default('Start') %}
         {% set _is_complete = _progress >= 100 or _cta == 'Completed' %}
@@ -26,7 +30,7 @@
           <div class="ttv2-course-card__content">
             <div class="ttv2-course-card__top">
               <h3 class="ttv2-course-card__title" title="{{ c.title }}">{{ c.title }}</h3>
-              <span class="ttv2-course-card__tag">{% if c.enrolled %}Career counseling{% else %}Not enrolled yet{% endif %}</span>
+              <span class="ttv2-course-card__tag">Career counseling</span>
             </div>
             <div class="ttv2-course-card__progress">
               <div class="ttv2-course-card__progress-head">
@@ -55,9 +59,9 @@
                 <span>Completed</span>
               </span>
             {% else %}
-              <a href="{% if c.enrolled %}{{ c.start_url }}{% else %}{{ c.enroll_url }}{% endif %}"
+              <a href="{{ c.start_url }}"
                  class="ttv2-course-action ttv2-course-action--primary">
-                <i class="bx {% if _cta == 'Enroll' %}bx-user-plus{% elif _cta == 'Resume' %}bx-play-circle{% else %}bx-play{% endif %}" aria-hidden="true"></i>
+                <i class="bx {% if _cta == 'Resume' %}bx-play-circle{% else %}bx-play{% endif %}" aria-hidden="true"></i>
                 <span>{{ _cta }}</span>
               </a>
             {% endif %}
@@ -75,6 +79,52 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="ttv2-enrolled-courses-empty">No courses found.</div>
+    <div class="ttv2-enrolled-courses-empty">You have not enrolled in a counselor course yet.</div>
   {% endif %}
 </div>
+
+{% if available_only %}
+<div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;">
+  <div class="ttv2-enrolled-courses-head">
+    <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(15,118,110,.12);color:#0f766e;">
+      <i class="bx bx-gift"></i>
+    </div>
+    <div class="ttv2-enrolled-courses-head__text">
+      <h2 class="ttv2-enrolled-courses-title">Available to enroll</h2>
+      <p class="ttv2-enrolled-courses-sub">Enroll in the counselor course — the Counselor Toolkit unlocks free with it.</p>
+    </div>
+  </div>
+
+  <div class="ttv2-enrolled-courses-list">
+    {% for c in available_only %}
+      <article class="ttv2-course-card">
+        <div class="ttv2-course-card__thumb" aria-hidden="true">
+          <img src="{{ static('images_new/counselor/cc-detail-img.png') }}" alt="" loading="lazy" />
+        </div>
+
+        <div class="ttv2-course-card__content">
+          <div class="ttv2-course-card__top">
+            <h3 class="ttv2-course-card__title" title="{{ c.title }}">{{ c.title }}</h3>
+            <span class="ttv2-course-card__tag">Not enrolled yet</span>
+          </div>
+          <p style="margin:.35rem 0 0;font-size:13px;color:#5b677a;line-height:1.4;">
+            Get certified counselor training and unlock the full Counselor Toolkit at no extra cost.
+          </p>
+        </div>
+
+        <div class="ttv2-course-card__actions">
+          <a href="{{ c.curriculum_url }}" class="ttv2-course-action ttv2-course-action--curriculum">
+            <i class="bx bx-list-ul" aria-hidden="true"></i>
+            <span>Curriculum</span>
+          </a>
+          <a href="{{ c.enroll_url }}"
+             class="ttv2-course-action ttv2-course-action--primary">
+            <i class="bx bx-user-plus" aria-hidden="true"></i>
+            <span>Enroll</span>
+          </a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

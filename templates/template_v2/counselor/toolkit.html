@@ -378,7 +378,7 @@
 
   .toolkit-unlock {
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
+    grid-template-columns: 0.95fr 1.05fr;
     gap: 1rem;
     margin-bottom: 1rem;
     align-items: stretch;
@@ -467,8 +467,15 @@
   }
   .toolkit-offer .toolkit-btn { max-width: none; margin-top: .35rem; }
   .toolkit-offer a.toolkit-btn--primary,
-  .toolkit-offer a.toolkit-btn--course {
+  .toolkit-offer a.toolkit-btn--course,
+  .toolkit-offer .toolkit-btn--primary,
+  .toolkit-offer .toolkit-btn--course {
     text-align: center;
+    min-height: 44px;
+    padding: .65rem 1rem !important;
+    font-size: 14px !important;
+    line-height: 1.2;
+    box-sizing: border-box;
   }
   body.ttv2-shell .toolkit-page a.toolkit-btn--course,
   .toolkit-page a.toolkit-btn--course,
@@ -476,8 +483,6 @@
     background: #0f766e !important;
     color: #ffffff !important;
     border-color: #0f766e !important;
-    font-size: 15px !important;
-    padding: .85rem 1rem !important;
   }
   body.ttv2-shell .toolkit-page a.toolkit-btn--course:hover,
   .toolkit-page a.toolkit-btn--course:hover,
@@ -787,94 +792,36 @@
   {% set offer = toolkit_offer|default({}) %}
 
   {% if not has_toolkit_access %}
-  <header class="toolkit-sell-hero">
-    <div class="toolkit-sell-hero__brand">
-      <i class="bx bx-hive" aria-hidden="true"></i>
-      TopTeen Counselor Platform
-    </div>
-    <h1>Counsel smarter. Unlock the full toolkit — or get it free with the course.</h1>
-    <p>
-      Ready-to-use session PDFs, worksheets, and pathway tools for student career guidance.
-      Most counselors enroll in the Career Counselor Course and unlock this entire toolkit at no extra cost.
-    </p>
-    <div class="toolkit-sell-hero__actions">
-      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('#toolkit-course-offer') }}">
-        <i class="bx bx-gift" aria-hidden="true"></i> Get course · toolkit free
-      </a>
-      <a class="toolkit-btn toolkit-btn--ghost-light" href="#toolkit-buy-offer">
-        <i class="bx bx-purchase-tag" aria-hidden="true"></i> Prefer toolkit only
-      </a>
-    </div>
-    <div class="toolkit-sell-hero__proof" aria-label="Toolkit highlights">
-      <span><i class="bx bx-file" aria-hidden="true"></i> {{ toolkit_index.resource_count }} counseling PDFs</span>
-      <span><i class="bx bx-category" aria-hidden="true"></i> {{ toolkit_index.category_count }} practice categories</span>
-      <span><i class="bx bx-bolt-circle" aria-hidden="true"></i> Instant unlock after payment</span>
-    </div>
-  </header>
-
-  <div class="toolkit-sell-pitch">
-    <div class="toolkit-sell-pitch__item">
-      <i class="bx bx-trophy" aria-hidden="true"></i>
-      <strong>Become practice-ready</strong>
-      <span>Course training plus the same toolkit used for real student sessions.</span>
-    </div>
-    <div class="toolkit-sell-pitch__item">
-      <i class="bx bx-gift" aria-hidden="true"></i>
-      <strong>Toolkit free with course</strong>
-      <span>One enrollment unlocks certification learning and every PDF resource.</span>
-    </div>
-    <div class="toolkit-sell-pitch__item">
-      <i class="bx bx-time-five" aria-hidden="true"></i>
-      <strong>Need PDFs only today?</strong>
-      <span>Buy the toolkit alone with a limited-time coupon — upgrade path stays open.</span>
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+  <div class="toolkit-celebrate" data-toolkit-celebrate hidden>
+    <div class="toolkit-celebrate__layer" data-toolkit-confetti aria-hidden="true"></div>
+    <div class="toolkit-celebrate__card" role="dialog" aria-modal="true" aria-label="Coupon applied">
+      <i class="bx bx-check-circle toolkit-celebrate__check" aria-hidden="true"></i>
+      <h3>Coupon applied</h3>
+      <div class="toolkit-celebrate__code">
+        <i class="bx bx-purchase-tag" aria-hidden="true"></i>
+        <span data-toolkit-celebrate-code></span>
+      </div>
+      <p>Your toolkit price is updated.</p>
+      <div class="toolkit-celebrate__prices">
+        <strong data-toolkit-celebrate-charge></strong>
+        <span data-toolkit-celebrate-mrp></span>
+      </div>
+      <button type="button" class="toolkit-btn toolkit-btn--primary toolkit-celebrate__btn" data-toolkit-celebrate-close>
+        Continue to Buy Now
+      </button>
     </div>
   </div>
 
-  <div class="toolkit-unlock">
-    <div class="toolkit-offer toolkit-offer--featured" id="toolkit-course-offer">
-      <span class="toolkit-offer__badge">
-        <i class="bx bx-crown" aria-hidden="true"></i> Best value · Most popular
-      </span>
-      <h2 class="toolkit-offer__title">Career Counselor Course + Toolkit free</h2>
-      <p class="toolkit-offer__copy">
-        Enroll in
-        <strong>{{ counselor_course_title|default('the Career Counselor Course') }}</strong>
-        and unlock the complete Counselor Toolkit automatically — no second payment.
-      </p>
-      <ul class="toolkit-offer__perks">
-        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Full counselor course curriculum &amp; certification path</li>
-        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Entire PDF toolkit library included free</li>
-        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Session-ready worksheets, assessments &amp; pathway tools</li>
-        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Best long-term value for practicing counselors</li>
-      </ul>
-      {% if has_course_offer %}
-      <div class="toolkit-unlock__price toolkit-unlock__price--teal">
-        ₹{{ counselor_course_price_fmt }}
-        {% if counselor_course_has_discount and counselor_course_mrp_fmt %}
-        <span class="toolkit-unlock__mrp">₹{{ counselor_course_mrp_fmt }}</span>
-        {% endif %}
-      </div>
-      <div class="toolkit-unlock__free-tag">
-        <i class="bx bx-check-circle" aria-hidden="true"></i> Counselor Toolkit worth ₹{{ toolkit_mrp_fmt }} included free
-      </div>
-      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url }}">
-        <i class="bx bx-book-reader" aria-hidden="true"></i> Enroll now · get toolkit free
-      </a>
-      {% if counselor_course_detail_url %}
-      <a href="{{ counselor_course_detail_url }}" style="margin-top:.65rem;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;">
-        See course curriculum &amp; details
-      </a>
-      {% endif %}
-      {% else %}
-      <div class="toolkit-unlock__free-tag">
-        <i class="bx bx-info-circle" aria-hidden="true"></i> Course enrollment unlocks the toolkit automatically
-      </div>
-      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('/counselor/Counselor_Course_payment/?auto_pay=1') }}">
-        <i class="bx bx-book-reader" aria-hidden="true"></i> Buy counselor course
-      </a>
-      {% endif %}
-    </div>
+  <div class="toolkit-panel" style="margin-bottom:1rem;">
+    <div class="toolkit-panel__title"><i class="bx bx-lock-alt" aria-hidden="true"></i> Unlock the Counselor Toolkit</div>
+    <p style="font-size:14px;color:var(--tk-muted);margin:0;">
+      {{ toolkit_index.resource_count }} PDFs across {{ toolkit_index.category_count }} categories.
+      Buy the toolkit alone, or get it free with the counselor course.
+    </p>
+  </div>
 
+  <div class="toolkit-unlock">
     <div class="toolkit-offer" id="toolkit-buy-offer" data-toolkit-buy-card>
       <span class="toolkit-offer__badge toolkit-offer__badge--buy">
         <i class="bx bx-purchase-tag" aria-hidden="true"></i> Toolkit only
@@ -995,6 +942,50 @@
       <p style="margin:.65rem 0 0;font-size:12px;color:#64748b;line-height:1.4;">
         Want training too? The course includes this toolkit free — usually the smarter buy.
       </p>
+    </div>
+
+    <div class="toolkit-offer toolkit-offer--featured" id="toolkit-course-offer">
+      <span class="toolkit-offer__badge">
+        <i class="bx bx-crown" aria-hidden="true"></i> Best value · Most popular
+      </span>
+      <h2 class="toolkit-offer__title">Career Counselor Course + Toolkit free</h2>
+      <p class="toolkit-offer__copy">
+        Enroll in
+        <strong>{{ counselor_course_title|default('the Career Counselor Course') }}</strong>
+        and unlock the complete Counselor Toolkit automatically — no second payment.
+      </p>
+      <ul class="toolkit-offer__perks">
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Full counselor course curriculum &amp; certification path</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Entire PDF toolkit library included free</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Session-ready worksheets, assessments &amp; pathway tools</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Best long-term value for practicing counselors</li>
+      </ul>
+      {% if has_course_offer %}
+      <div class="toolkit-unlock__price toolkit-unlock__price--teal">
+        ₹{{ counselor_course_price_fmt }}
+        {% if counselor_course_has_discount and counselor_course_mrp_fmt %}
+        <span class="toolkit-unlock__mrp">₹{{ counselor_course_mrp_fmt }}</span>
+        {% endif %}
+      </div>
+      <div class="toolkit-unlock__free-tag">
+        <i class="bx bx-check-circle" aria-hidden="true"></i> Counselor Toolkit worth ₹{{ toolkit_mrp_fmt }} included free
+      </div>
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url }}">
+        <i class="bx bx-book-reader" aria-hidden="true"></i> Enroll now · get toolkit free
+      </a>
+      {% if counselor_course_detail_url %}
+      <a href="{{ counselor_course_detail_url }}" style="margin-top:.65rem;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;">
+        See course curriculum &amp; details
+      </a>
+      {% endif %}
+      {% else %}
+      <div class="toolkit-unlock__free-tag">
+        <i class="bx bx-info-circle" aria-hidden="true"></i> Course enrollment unlocks the toolkit automatically
+      </div>
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('/counselor/Counselor_Course_payment/?auto_pay=1') }}">
+        <i class="bx bx-book-reader" aria-hidden="true"></i> Buy counselor course
+      </a>
+      {% endif %}
     </div>
   </div>
 
@@ -1393,8 +1384,13 @@
     if (!promo) return;
     var countdownEl = promo.querySelector('[data-toolkit-countdown]');
     var endsAt = promo.getAttribute('data-ends-at') || '';
-    var celebrateRoot = document.querySelector('[data-toolkit-celebrate]');
-    var confettiLayer = celebrateRoot ? celebrateRoot.querySelector('[data-toolkit-confetti]') : null;
+    function getCelebrateRoot() {
+      return document.querySelector('[data-toolkit-celebrate]');
+    }
+    function getConfettiLayer() {
+      var root = getCelebrateRoot();
+      return root ? root.querySelector('[data-toolkit-confetti]') : null;
+    }
     function tick() {
       if (!countdownEl || !endsAt) return;
       var end = Date.parse(endsAt);
@@ -1416,15 +1412,16 @@
     setInterval(tick, 1000);
 
     function spawnConfetti() {
+      var confettiLayer = getConfettiLayer();
       if (!confettiLayer) return;
       var colors = ['#5249DF', '#0f766e', '#f59e0b', '#ec4899', '#38bdf8', '#22c55e', '#ef4444', '#a855f7'];
       confettiLayer.innerHTML = '';
-      for (var i = 0; i < 90; i++) {
+      for (var i = 0; i < 110; i++) {
         var piece = document.createElement('span');
         piece.className = 'toolkit-confetti-piece';
         piece.style.left = (Math.random() * 100) + '%';
         piece.style.background = colors[i % colors.length];
-        piece.style.setProperty('--tx', ((Math.random() * 160) - 80) + 'px');
+        piece.style.setProperty('--tx', ((Math.random() * 180) - 90) + 'px');
         piece.style.setProperty('--rot', ((Math.random() * 720) - 360) + 'deg');
         piece.style.animationDelay = (Math.random() * 0.45) + 's';
         piece.style.animationDuration = (1.4 + Math.random() * 1.1) + 's';
@@ -1435,6 +1432,7 @@
     }
 
     function showCelebrate(code, chargeFmt, mrpFmt) {
+      var celebrateRoot = getCelebrateRoot();
       if (!celebrateRoot) return;
       var codeEl = celebrateRoot.querySelector('[data-toolkit-celebrate-code]');
       var chargeEl = celebrateRoot.querySelector('[data-toolkit-celebrate-charge]');
@@ -1459,12 +1457,17 @@
     }
 
     function hideCelebrate() {
+      var celebrateRoot = getCelebrateRoot();
       if (!celebrateRoot) return;
       celebrateRoot.hidden = true;
+      var confettiLayer = getConfettiLayer();
       if (confettiLayer) confettiLayer.innerHTML = '';
     }
 
-    if (celebrateRoot) {
+    function wireCelebrate() {
+      var celebrateRoot = getCelebrateRoot();
+      if (!celebrateRoot || celebrateRoot.getAttribute('data-wired') === '1') return;
+      celebrateRoot.setAttribute('data-wired', '1');
       celebrateRoot.querySelectorAll('[data-toolkit-celebrate-close]').forEach(function (btn) {
         btn.addEventListener('click', hideCelebrate);
       });
@@ -1473,13 +1476,22 @@
       });
     }
 
-    if (promo.getAttribute('data-celebrate') === '1' && promo.getAttribute('data-coupon-applied') === '1') {
-      showCelebrate(
-        promo.getAttribute('data-applied-coupon') || '',
-        promo.getAttribute('data-charge') || promo.getAttribute('data-offer-price') || "{{ toolkit_price_fmt }}",
-        promo.getAttribute('data-mrp') || "{{ toolkit_mrp_fmt }}"
-      );
+    wireCelebrate();
+    // Overlay markup may render after this script — bind again on next tick.
+    window.setTimeout(wireCelebrate, 0);
+
+    function maybeCelebrateFromPage() {
+      wireCelebrate();
+      if (promo.getAttribute('data-celebrate') === '1' && promo.getAttribute('data-coupon-applied') === '1') {
+        showCelebrate(
+          promo.getAttribute('data-applied-coupon') || '',
+          promo.getAttribute('data-charge') || promo.getAttribute('data-offer-price') || "{{ toolkit_price_fmt }}",
+          promo.getAttribute('data-mrp') || "{{ toolkit_mrp_fmt }}"
+        );
+      }
     }
+    maybeCelebrateFromPage();
+    window.setTimeout(maybeCelebrateFromPage, 0);
 
     var input = document.querySelector('[data-toolkit-coupon-input]');
     var applyBtn = document.querySelector('[data-toolkit-coupon-apply]');
@@ -1553,29 +1565,6 @@
   })();
 })();
 </script>
-
-{% if not has_toolkit_access %}
-<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
-<div class="toolkit-celebrate" data-toolkit-celebrate hidden>
-  <div class="toolkit-celebrate__layer" data-toolkit-confetti aria-hidden="true"></div>
-  <div class="toolkit-celebrate__card" role="dialog" aria-modal="true" aria-label="Coupon applied">
-    <i class="bx bx-check-circle toolkit-celebrate__check" aria-hidden="true"></i>
-    <h3>Coupon applied</h3>
-    <div class="toolkit-celebrate__code">
-      <i class="bx bx-purchase-tag" aria-hidden="true"></i>
-      <span data-toolkit-celebrate-code></span>
-    </div>
-    <p>Your toolkit price is updated.</p>
-    <div class="toolkit-celebrate__prices">
-      <strong data-toolkit-celebrate-charge></strong>
-      <span data-toolkit-celebrate-mrp></span>
-    </div>
-    <button type="button" class="toolkit-btn toolkit-btn--primary toolkit-celebrate__btn" data-toolkit-celebrate-close>
-      Continue to Buy Now
-    </button>
-  </div>
-</div>
-{% endif %}
 
 {% if offer_purchase and payment %}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
