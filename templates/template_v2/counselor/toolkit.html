@@ -1,0 +1,275 @@
+{% extends 'template_v2/dashboard_shell.html' %}
+
+{% block title_content %}Counselor Toolkit | TopTeen{% endblock %}
+{% block description_content %}Counselor toolkit documents and master resource index.{% endblock %}
+
+{% block dashboard_home_url %}{{ url('counselor:CounselorDashboardView', args=[counselor.id]) }}{% endblock %}
+
+{% block additionalhead %}
+{{ super() }}
+<style>
+  .toolkit-index-jump { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .toolkit-index-jump a {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    border: 1px solid var(--c-border, #e6e8f0); border-radius: 999px;
+    padding: 0.35rem 0.7rem; font-size: 12px; text-decoration: none; color: inherit;
+    background: #fff;
+  }
+  .toolkit-count {
+    background: #eef2ff; color: #3730a3; border-radius: 999px;
+    padding: 0.05rem 0.45rem; font-weight: 600;
+  }
+  .toolkit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .toolkit-table th, .toolkit-table td {
+    text-align: left; vertical-align: top; padding: 0.65rem 0.5rem;
+    border-bottom: 1px solid var(--c-border, #eceef5);
+  }
+  .toolkit-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: #6b7280; }
+  .toolkit-code { font-weight: 700; white-space: nowrap; }
+  .toolkit-section-label { font-size: 14px; font-weight: 700; margin: 1rem 0 0.35rem; }
+  .toolkit-objective { font-size: 13px; color: #4b5563; }
+  .toolkit-note { font-size: 12px; color: #6b7280; }
+  .toolkit-price { font-size: 1.75rem; font-weight: 700; color: #3F37C9; }
+  .toolkit-preview-frame { width: 100%; height: min(70vh, 640px); border: 0; background: #f8fafc; }
+</style>
+{% endblock %}
+
+{% block dashboard_sidebar %}
+  {% include "template_v2/includes/sidebar_router.html" %}
+{% endblock %}
+
+{% block dashboard_body %}
+<div class="ttv2-card mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <div class="card-title mb-1">Counsellor's Toolkit</div>
+      <div style="font-size:13px;color:var(--c-text3,#6b7280);">Master resource index. It updates when documents are added, edited, or removed.</div>
+    </div>
+    {% if has_toolkit_access %}
+    <div class="text-end">
+      <div style="font-size:12px;color:#6b7280;">Published PDFs</div>
+      <div class="fw-semibold">{{ toolkit_index.resource_count }} across {{ toolkit_index.category_count }} categories</div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if just_paid %}
+  <div class="alert alert-success mt-3 mb-0">Payment received. Your counselor toolkit is unlocked.</div>
+  {% endif %}
+
+  {% if toolkit_access_via == 'course' %}
+  <div class="alert alert-info mt-3 mb-0">Included with your paid counselor course.</div>
+  {% elif toolkit_access_via == 'purchase' %}
+  <div class="alert alert-info mt-3 mb-0">Unlocked with your toolkit purchase.</div>
+  {% endif %}
+</div>
+
+{% if not has_toolkit_access %}
+<div class="ttv2-card mb-3">
+  <div class="card-title">Unlock the toolkit</div>
+  <p class="mb-2" style="font-size:14px;">
+    The toolkit opens automatically when you have bought a counselor course.
+    If you have not bought a course yet, you can unlock these resources on their own.
+  </p>
+  <div class="toolkit-price mb-1">₹{{ toolkit_price_fmt }}</div>
+  <div class="mb-3" style="font-size:12px;color:#6b7280;">One-time price set by TopTeen. PDF resources, with a live index of what each document is for.</div>
+  {% if payment_error %}
+  <div class="alert alert-warning">{{ payment_error }}</div>
+  {% endif %}
+  {% if offer_purchase and payment %}
+  <button type="button" class="btn text-white fw-semibold" id="toolkit-pay-btn" style="background:#3F37C9;">
+    Unlock toolkit
+  </button>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if has_toolkit_access %}
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+<div class="ttv2-card mb-3">
+  <label for="toolkit-filter" class="form-label" style="font-size:12px;">Find a resource</label>
+  <input id="toolkit-filter" type="search" class="form-control" placeholder="Search by id, name, or purpose">
+  {% if toolkit_index.sections %}
+  <div class="toolkit-index-jump mt-3">
+    {% for section in toolkit_index.sections %}
+    <a href="#toolkit-cat-{{ section.id }}">
+      {{ section.title }}
+      <span class="toolkit-count">{{ section.count }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if not toolkit_index.resource_count %}
+<div class="ttv2-card mb-3">
+  <div class="card-title">No PDFs uploaded yet</div>
+  <p class="mb-0" style="font-size:14px;">The index below shows the toolkit categories. Documents appear here after an admin uploads a PDF.</p>
+</div>
+{% endif %}
+
+{% for section in toolkit_index.sections %}
+<section id="toolkit-cat-{{ section.id }}" class="ttv2-card mb-3" data-toolkit-section>
+  <h2 class="h5 mb-1">{{ section.title }}</h2>
+  {% if section.objective %}<p class="toolkit-objective mb-1">{{ section.objective }}</p>{% endif %}
+  {% if section.note %}<p class="toolkit-note mb-2">{{ section.note }}</p>{% endif %}
+  <div class="mb-2" style="font-size:12px;color:#6b7280;">{{ section.count }} resource{{ 's' if section.count != 1 else '' }}</div>
+
+  {% if section.resources %}
+  <div class="table-responsive">
+    <table class="toolkit-table">
+      <thead>
+        <tr>
+          <th>ID</th><th>Resource</th><th>Purpose</th><th>Audience</th><th>Format</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resource in section.resources %}
+        {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% for group in section.groups %}
+  <div class="toolkit-section-label">{{ group.title }}</div>
+  <div class="table-responsive">
+    <table class="toolkit-table">
+      <thead>
+        <tr>
+          <th>ID</th><th>Resource</th><th>Purpose</th><th>Audience</th><th>Format</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resource in group.resources %}
+        {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+
+  {% if not section.count %}
+  <p class="mb-0 toolkit-note">No PDF in this category yet.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<div class="modal fade" id="toolkitPreviewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 mb-0" id="toolkitPreviewTitle">Preview</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <iframe id="toolkitPreviewFrame" class="toolkit-preview-frame" title="PDF preview"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="ttv2-card">
+  <div class="card-title">What is inside</div>
+  <p style="font-size:13px;color:#6b7280;">The index follows the uploaded PDFs. Names and files stay locked until the toolkit is included with a counselor course or purchased.</p>
+  {% for section in toolkit_index.sections %}
+  <div class="py-2 border-top">
+    <div class="fw-semibold">{{ section.title }}</div>
+    {% if section.objective %}<div class="toolkit-objective">{{ section.objective }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block additionaljs %}
+{{ super() }}
+<script>
+(function () {
+  var filter = document.getElementById('toolkit-filter');
+  if (filter) {
+    filter.addEventListener('input', function () {
+      var q = (filter.value || '').trim().toLowerCase();
+      document.querySelectorAll('[data-toolkit-row]').forEach(function (row) {
+        var text = (row.getAttribute('data-toolkit-text') || '').toLowerCase();
+        var hide = q && text.indexOf(q) === -1;
+        row.hidden = hide;
+      });
+      document.querySelectorAll('[data-toolkit-section]').forEach(function (section) {
+        var rows = section.querySelectorAll('[data-toolkit-row]');
+        if (!rows.length) return;
+        var any = false;
+        rows.forEach(function (row) { if (!row.hidden) any = true; });
+        section.hidden = q && !any;
+      });
+    });
+  }
+  var previewModalEl = document.getElementById('toolkitPreviewModal');
+  var previewFrame = document.getElementById('toolkitPreviewFrame');
+  var previewTitle = document.getElementById('toolkitPreviewTitle');
+  document.querySelectorAll('[data-toolkit-preview]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!previewFrame || !previewModalEl || !window.bootstrap) return;
+      previewFrame.src = btn.getAttribute('data-toolkit-src') || '';
+      if (previewTitle) previewTitle.textContent = btn.getAttribute('data-toolkit-title') || 'Preview';
+      window.bootstrap.Modal.getOrCreateInstance(previewModalEl).show();
+    });
+  });
+  if (previewModalEl) {
+    previewModalEl.addEventListener('hidden.bs.modal', function () {
+      if (previewFrame) previewFrame.src = '';
+    });
+  }
+})();
+</script>
+{% if offer_purchase and payment %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function () {
+  function csrf() {
+    var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (input && input.value) return input.value;
+    var match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+  var options = {
+    key: "{{ razorpay_key }}",
+    amount: "{{ payment.amount }}",
+    currency: "INR",
+    name: "TopTeen",
+    description: "Counselor Toolkit",
+    order_id: "{{ payment.id }}",
+    handler: function (response) {
+      fetch("{{ url('counselor:update_toolkit_payment') }}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrf(),
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        body: JSON.stringify({
+          payment_id: {{ payment_record_id|default(0) }},
+          gateway_payment_id: response.razorpay_payment_id,
+          gateway_order_id: response.razorpay_order_id,
+          gateway_signature: response.razorpay_signature
+        })
+      }).then(function (r) { return r.json(); }).then(function (data) {
+        if (data.success) {
+          window.location.href = "{{ toolkit_url }}?paid=1";
+        } else {
+          window.alert(data.error || "Payment could not be verified.");
+        }
+      }).catch(function () {
+        window.alert("Payment was received, but confirmation failed. Please refresh or contact support.");
+      });
+    },
+    theme: { color: "#3F37C9" }
+  };
+  var checkout = new Razorpay(options);
+  var btn = document.getElementById("toolkit-pay-btn");
+  if (btn) btn.addEventListener("click", function () { checkout.open(); });
+})();
+</script>
+{% endif %}
+{% endblock %}

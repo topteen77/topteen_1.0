@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.contrib.admin.decorators import action
 from django.db.models import Count
 from django.contrib.auth import get_user_model
@@ -23,7 +24,13 @@ from .models import (
     Notes,
     CounselorCertification,
     CounselorCourseAttemptBackup,
+    CounselorToolkitCategory,
+    CounselorToolkitGroup,
+    CounselorToolkitResource,
+    CounselorToolkitSettings,
 )
+from counselor.models import validate_toolkit_pdf
+from counselor.toolkit import seed_toolkit_outline
 
 # ============================================================================
 # NESTED INLINE ADMIN FOR COURSE STRUCTURE
@@ -704,6 +711,171 @@ class CounselorAdmin(admin.ModelAdmin):
     )
     def reset_counselor_course_hard_for_linked_user(self, request, queryset):
         self._reset_counselors_linked_users(request, queryset, 'hard')
+
+
+class CounselorToolkitGroupInline(admin.TabularInline):
+    model = CounselorToolkitGroup
+    extra = 0
+    fields = ("title", "sort_order")
+
+
+class CounselorToolkitResourceForm(forms.ModelForm):
+    class Meta:
+        model = CounselorToolkitResource
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        limit = CounselorToolkitSettings.load()
+        self.fields["document"].help_text = (
+            f"PDF only. Maximum size is {limit.max_upload_mb} MB. "
+            "Change the limit in Counselor toolkit settings."
+        )
+
+    def clean_document(self):
+        uploaded = self.files.get("document")
+        if uploaded:
+            try:
+                validate_toolkit_pdf(uploaded)
+            except ValidationError as exc:
+                raise ValidationError(exc.messages)
+        elif not getattr(self.instance, "pk", None):
+            raise ValidationError("Upload a PDF.")
+        return self.cleaned_data.get("document")
+
+    def clean(self):
+        cleaned = super().clean()
+        group = cleaned.get("group")
+        category = cleaned.get("category")
+        if group and category and group.category_id != category.id:
+            self.add_error("group", "Choose a section that belongs to the selected category.")
+        return cleaned
+
+
+@admin.register(CounselorToolkitSettings)
+class CounselorToolkitSettingsAdmin(admin.ModelAdmin):
+    fields = ("price", "max_upload_mb")
+
+    def has_add_permission(self, request):
+        if CounselorToolkitSettings.objects.exists():
+            return False
+        return super().has_add_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        CounselorToolkitSettings.load()
+        return super().changelist_view(request, extra_context=extra_context)
+
+
+@admin.register(CounselorToolkitCategory)
+class CounselorToolkitCategoryAdmin(admin.ModelAdmin):
+    list_display = ("title", "sort_order", "is_published", "resource_count")
+    list_editable = ("sort_order", "is_published")
+    search_fields = ("title", "objective", "note")
+    inlines = (CounselorToolkitGroupInline,)
+    fields = ("title", "objective", "note", "sort_order", "is_published")
+
+    def resource_count(self, obj):
+        return obj.resources.count()
+
+    resource_count.short_description = "PDFs"
+
+    def changelist_view(self, request, extra_context=None):
+        seed_toolkit_outline()
+        return super().changelist_view(request, extra_context=extra_context)
+
+
+@admin.register(CounselorToolkitResource)
+class CounselorToolkitResourceAdmin(admin.ModelAdmin):
+    form = CounselorToolkitResourceForm
+    list_display = (
+        "resource_code",
+        "title",
+        "category",
+        "format_label",
+        "size_display",
+        "is_published",
+        "preview_link",
+        "updated_at",
+    )
+    list_filter = ("is_published", "category", "group", "format_label")
+    search_fields = ("resource_code", "title", "purpose", "audience", "original_filename")
+    readonly_fields = ("file_size_label", "original_filename", "preview", "created_at", "updated_at")
+    fieldsets = (
+        (
+            "Index entry",
+            {
+                "fields": (
+                    "category",
+                    "group",
+                    "resource_code",
+                    "title",
+                    "purpose",
+                    "audience",
+                    "format_label",
+                    "sort_order",
+                    "is_published",
+                ),
+                "description": (
+                    "These fields are the master resource index columns counselors see. "
+                    "The index is rebuilt from published PDFs, so add, edit, or delete a row to change it."
+                ),
+            },
+        ),
+        ("PDF", {"fields": ("document", "preview", "original_filename", "file_size_label")}),
+        ("Timestamps", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
+    )
+
+    def size_display(self, obj):
+        return obj.file_size_label
+
+    size_display.short_description = "Size"
+
+    def preview_link(self, obj):
+        if not obj.pk or not obj.document:
+            return "—"
+        url = reverse("counselor:toolkit_file", args=[obj.pk]) + "?inline=1"
+        return format_html('<a href="{}" target="_blank" rel="noopener">Preview</a>', url)
+
+    preview_link.short_description = "Preview"
+
+    def preview(self, obj):
+        if not obj.pk or not obj.document:
+            return "Save the PDF to preview it."
+        url = reverse("counselor:toolkit_file", args=[obj.pk]) + "?inline=1"
+        return format_html(
+            '<iframe src="{}" title="PDF preview" '
+            'style="width:100%;height:480px;border:1px solid #ddd;border-radius:8px;"></iframe>'
+            '<div style="margin-top:8px"><a href="{}" target="_blank" rel="noopener">Open PDF</a></div>',
+            url,
+            url,
+        )
+
+    preview.short_description = "Preview"
+
+    def changelist_view(self, request, extra_context=None):
+        seed_toolkit_outline()
+        return super().changelist_view(request, extra_context=extra_context)
+
+    def save_model(self, request, obj, form, change):
+        if change and "document" in form.changed_data:
+            previous = CounselorToolkitResource.objects.filter(pk=obj.pk).first()
+            if previous and previous.document:
+                previous.document.delete(save=False)
+        super().save_model(request, obj, form, change)
+
+    def delete_model(self, request, obj):
+        if obj.document:
+            obj.document.delete(save=False)
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            if obj.document:
+                obj.document.delete(save=False)
+        super().delete_queryset(request, queryset)
 
 
 # admin.py
