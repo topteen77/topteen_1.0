@@ -378,9 +378,10 @@
 
   .toolkit-unlock {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1.15fr 0.85fr;
     gap: 1rem;
     margin-bottom: 1rem;
+    align-items: stretch;
   }
   @media (max-width: 900px) { .toolkit-unlock { grid-template-columns: 1fr; } }
   .toolkit-offer {
@@ -390,13 +391,25 @@
     background: #fff;
     border: 1px solid #d7dde8;
     border-radius: var(--tk-radius);
-    padding: 1.15rem 1.2rem 1.25rem;
+    padding: 1.2rem 1.25rem 1.3rem;
     box-shadow: 0 1px 2px rgba(15,23,42,.04);
     min-height: 100%;
   }
   .toolkit-offer--featured {
-    border-color: color-mix(in srgb, #0f766e 45%, #d7dde8);
-    background: linear-gradient(180deg, #f0fdfa, #ffffff);
+    border: 2px solid #0f766e;
+    background:
+      radial-gradient(120% 80% at 100% 0%, rgba(15,118,110,.12), transparent 55%),
+      linear-gradient(180deg, #ecfdf8 0%, #ffffff 48%);
+    box-shadow: 0 14px 34px rgba(15, 118, 110, 0.12);
+  }
+  .toolkit-offer--featured::before {
+    content: "Recommended";
+    position: absolute; top: 14px; right: -34px;
+    transform: rotate(35deg);
+    background: #0f766e; color: #fff;
+    font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    padding: .28rem 2.4rem;
+    box-shadow: 0 6px 14px rgba(15,118,110,.25);
   }
   .toolkit-offer__badge {
     display: inline-flex; align-items: center; gap: .3rem;
@@ -415,27 +428,42 @@
   }
   .toolkit-offer__title {
     margin: 0 0 .35rem;
-    font-size: 1.05rem; font-weight: 800; color: #142033;
+    font-size: 1.2rem; font-weight: 800; color: #142033; letter-spacing: -.02em;
   }
+  .toolkit-offer--featured .toolkit-offer__title { font-size: 1.35rem; }
   .toolkit-offer__copy {
     margin: 0 0 .85rem;
-    font-size: 13px; line-height: 1.45; color: #5b677a;
-    flex: 1;
+    font-size: 13px; line-height: 1.5; color: #5b677a;
+    flex: 0 0 auto;
+  }
+  .toolkit-offer__perks {
+    list-style: none; margin: 0 0 1rem; padding: 0;
+    display: grid; gap: .4rem;
+  }
+  .toolkit-offer__perks li {
+    display: flex; gap: .45rem; align-items: flex-start;
+    font-size: 13px; color: #334155; font-weight: 600; line-height: 1.35;
+  }
+  .toolkit-offer__perks i {
+    color: #0f766e; font-size: 1.05rem; margin-top: 1px; flex: 0 0 auto;
   }
   .toolkit-unlock__price {
     font-size: 1.85rem; font-weight: 800; color: #142033; letter-spacing: -0.02em;
     line-height: 1.1; margin: .15rem 0 .2rem;
   }
   .toolkit-price-row .toolkit-unlock__price { color: #5249DF; }
-  .toolkit-unlock__price--teal { color: #0f766e; }
+  .toolkit-unlock__price--teal { color: #0f766e; font-size: 2rem; }
   .toolkit-unlock__mrp {
     font-size: 13px; color: #5b677a; text-decoration: line-through;
     margin-left: .35rem; font-weight: 600;
   }
   .toolkit-unlock__free-tag {
-    display: inline-flex; align-items: center; gap: .25rem;
-    margin: .15rem 0 .55rem;
-    font-size: 12px; font-weight: 800; color: #0f766e;
+    display: inline-flex; align-items: center; gap: .35rem;
+    margin: .2rem 0 .75rem;
+    font-size: 13px; font-weight: 800; color: #0f766e;
+    background: rgba(15,118,110,.1);
+    border-radius: 999px;
+    padding: .35rem .7rem;
   }
   .toolkit-offer .toolkit-btn { max-width: none; margin-top: .35rem; }
   .toolkit-offer a.toolkit-btn--primary,
@@ -448,6 +476,8 @@
     background: #0f766e !important;
     color: #ffffff !important;
     border-color: #0f766e !important;
+    font-size: 15px !important;
+    padding: .85rem 1rem !important;
   }
   body.ttv2-shell .toolkit-page a.toolkit-btn--course:hover,
   .toolkit-page a.toolkit-btn--course:hover,
@@ -455,6 +485,120 @@
     background: #115e59 !important;
     color: #ffffff !important;
   }
+
+  .toolkit-sell-hero {
+    position: relative; overflow: hidden;
+    border-radius: calc(var(--tk-radius) + 6px);
+    padding: 1.55rem 1.5rem 1.45rem;
+    margin-bottom: 1rem;
+    color: #fff;
+    background:
+      radial-gradient(90% 120% at 100% -10%, rgba(45,212,191,.28), transparent 50%),
+      linear-gradient(135deg, #0f766e 0%, #134e4a 38%, #1e2a44 78%, #5249DF 120%);
+    box-shadow: var(--tk-shadow);
+    animation: toolkit-fade-up .45s ease both;
+  }
+  .toolkit-sell-hero__brand {
+    display: inline-flex; align-items: center; gap: .4rem;
+    font-size: 12px; font-weight: 800; letter-spacing: .05em;
+    text-transform: uppercase; opacity: .92; margin-bottom: .55rem;
+  }
+  .toolkit-sell-hero h1 {
+    margin: 0 0 .45rem;
+    font-size: clamp(1.45rem, 2.8vw, 2rem);
+    font-weight: 800; letter-spacing: -.025em; line-height: 1.15;
+    max-width: 22ch;
+  }
+  .toolkit-sell-hero p {
+    margin: 0 0 1rem; max-width: 54ch;
+    font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.9);
+  }
+  .toolkit-sell-hero__actions {
+    display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: .95rem;
+  }
+  .toolkit-sell-hero__actions .toolkit-btn {
+    max-width: none; width: auto; margin: 0;
+    padding: .7rem 1.05rem;
+  }
+  .toolkit-btn--ghost-light {
+    background: rgba(255,255,255,.12) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255,255,255,.35) !important;
+  }
+  .toolkit-btn--ghost-light:hover {
+    background: rgba(255,255,255,.2) !important;
+    color: #fff !important;
+  }
+  .toolkit-sell-hero__proof {
+    display: flex; flex-wrap: wrap; gap: .45rem;
+  }
+  .toolkit-sell-hero__proof span {
+    display: inline-flex; align-items: center; gap: .3rem;
+    font-size: 12px; font-weight: 700;
+    background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px;
+    padding: .28rem .65rem;
+  }
+
+  .toolkit-sell-pitch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 800px) { .toolkit-sell-pitch { grid-template-columns: 1fr; } }
+  .toolkit-sell-pitch__item {
+    background: #fff;
+    border: 1px solid var(--tk-line);
+    border-radius: 14px;
+    padding: .9rem 1rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .toolkit-sell-pitch__item i {
+    display: inline-grid; place-items: center;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(15,118,110,.12); color: #0f766e;
+    font-size: 1.15rem; margin-bottom: .5rem;
+  }
+  .toolkit-sell-pitch__item strong {
+    display: block; font-size: 14px; color: var(--tk-ink); margin-bottom: .2rem;
+  }
+  .toolkit-sell-pitch__item span {
+    font-size: 12px; color: var(--tk-muted); line-height: 1.4;
+  }
+
+  .toolkit-compare {
+    background: #fff;
+    border: 1px solid var(--tk-line);
+    border-radius: var(--tk-radius);
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
+  }
+  .toolkit-compare__title {
+    display: flex; align-items: center; gap: .4rem;
+    font-size: 14px; font-weight: 800; color: var(--tk-ink); margin-bottom: .7rem;
+  }
+  .toolkit-compare table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  .toolkit-compare th, .toolkit-compare td {
+    text-align: left; padding: .55rem .4rem;
+    border-bottom: 1px solid var(--tk-line);
+    vertical-align: top;
+  }
+  .toolkit-compare th { color: var(--tk-muted); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .toolkit-compare td:nth-child(3) { color: #0f766e; font-weight: 700; }
+  .toolkit-compare tr:last-child td { border-bottom: 0; }
+  .toolkit-compare .is-yes { color: #0f766e; font-weight: 800; }
+  .toolkit-compare .is-no { color: #94a3b8; }
+
+  .toolkit-locked-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: .55rem;
+  }
+  .toolkit-locked-grid .toolkit-feature { margin: 0; }
 
   .toolkit-promo {
     border: 1px dashed color-mix(in srgb, #5249DF 40%, #d7dde8);
@@ -640,73 +784,111 @@
 {% set cat_tones = [1,2,3,4,5,6,7,8,9] %}
 
 <div class="toolkit-page">
-  <header class="toolkit-hero">
-    <div class="toolkit-hero__grid">
-      <div>
-        <div class="toolkit-hero__brand">
-          <i class="bx bx-hive" aria-hidden="true"></i>
-          TopTeen Counselor Platform
-        </div>
-        <h1>Counselor Toolkit for student career guidance</h1>
-        <p>
-          A modern workspace of session guides, worksheets, and exploration tools so you can counsel
-          students with clarity—from first conversation to pathway decisions.
-        </p>
-        {% if just_paid %}
-        <div class="toolkit-alert toolkit-alert--success">
-          <i class="bx bx-check-circle" aria-hidden="true"></i>
-          <div>Payment received. Your counselor toolkit is unlocked.</div>
-        </div>
-        {% elif toolkit_access_via == 'course' %}
-        <div class="toolkit-alert toolkit-alert--info">
-          <i class="bx bx-badge-check" aria-hidden="true"></i>
-          <div>Included with your paid counselor course.</div>
-        </div>
-        {% elif toolkit_access_via == 'purchase' %}
-        <div class="toolkit-alert toolkit-alert--info">
-          <i class="bx bx-lock-open" aria-hidden="true"></i>
-          <div>Unlocked with your toolkit purchase.</div>
-        </div>
-        {% endif %}
-      </div>
-      {% if has_toolkit_access %}
-      <div class="toolkit-hero__stats" aria-label="Toolkit summary">
-        <div class="toolkit-hero__stat">
-          <strong>{{ toolkit_index.resource_count }}</strong>
-          <span>Published PDFs</span>
-        </div>
-        <div class="toolkit-hero__stat">
-          <strong>{{ toolkit_index.category_count }}</strong>
-          <span>Guidance categories</span>
-        </div>
-        <div class="toolkit-hero__stat">
-          <strong>Live</strong>
-          <span>Index updates with every upload</span>
-        </div>
-      </div>
-      {% endif %}
+  {% set offer = toolkit_offer|default({}) %}
+
+  {% if not has_toolkit_access %}
+  <header class="toolkit-sell-hero">
+    <div class="toolkit-sell-hero__brand">
+      <i class="bx bx-hive" aria-hidden="true"></i>
+      TopTeen Counselor Platform
+    </div>
+    <h1>Counsel smarter. Unlock the full toolkit — or get it free with the course.</h1>
+    <p>
+      Ready-to-use session PDFs, worksheets, and pathway tools for student career guidance.
+      Most counselors enroll in the Career Counselor Course and unlock this entire toolkit at no extra cost.
+    </p>
+    <div class="toolkit-sell-hero__actions">
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('#toolkit-course-offer') }}">
+        <i class="bx bx-gift" aria-hidden="true"></i> Get course · toolkit free
+      </a>
+      <a class="toolkit-btn toolkit-btn--ghost-light" href="#toolkit-buy-offer">
+        <i class="bx bx-purchase-tag" aria-hidden="true"></i> Prefer toolkit only
+      </a>
+    </div>
+    <div class="toolkit-sell-hero__proof" aria-label="Toolkit highlights">
+      <span><i class="bx bx-file" aria-hidden="true"></i> {{ toolkit_index.resource_count }} counseling PDFs</span>
+      <span><i class="bx bx-category" aria-hidden="true"></i> {{ toolkit_index.category_count }} practice categories</span>
+      <span><i class="bx bx-bolt-circle" aria-hidden="true"></i> Instant unlock after payment</span>
     </div>
   </header>
 
-  {% if not has_toolkit_access %}
-  <div class="toolkit-panel" style="margin-bottom:1rem;">
-    <div class="toolkit-panel__title"><i class="bx bx-lock-alt" aria-hidden="true"></i> Unlock the toolkit</div>
-    <p style="font-size:14px;color:var(--tk-muted);margin:0;">
-      You have not unlocked these counseling PDFs yet. Buy the toolkit alone, or get it free with the counselor course.
-    </p>
+  <div class="toolkit-sell-pitch">
+    <div class="toolkit-sell-pitch__item">
+      <i class="bx bx-trophy" aria-hidden="true"></i>
+      <strong>Become practice-ready</strong>
+      <span>Course training plus the same toolkit used for real student sessions.</span>
+    </div>
+    <div class="toolkit-sell-pitch__item">
+      <i class="bx bx-gift" aria-hidden="true"></i>
+      <strong>Toolkit free with course</strong>
+      <span>One enrollment unlocks certification learning and every PDF resource.</span>
+    </div>
+    <div class="toolkit-sell-pitch__item">
+      <i class="bx bx-time-five" aria-hidden="true"></i>
+      <strong>Need PDFs only today?</strong>
+      <span>Buy the toolkit alone with a limited-time coupon — upgrade path stays open.</span>
+    </div>
   </div>
 
   <div class="toolkit-unlock">
-    <div class="toolkit-offer" data-toolkit-buy-card>
+    <div class="toolkit-offer toolkit-offer--featured" id="toolkit-course-offer">
+      <span class="toolkit-offer__badge">
+        <i class="bx bx-crown" aria-hidden="true"></i> Best value · Most popular
+      </span>
+      <h2 class="toolkit-offer__title">Career Counselor Course + Toolkit free</h2>
+      <p class="toolkit-offer__copy">
+        Enroll in
+        <strong>{{ counselor_course_title|default('the Career Counselor Course') }}</strong>
+        and unlock the complete Counselor Toolkit automatically — no second payment.
+      </p>
+      <ul class="toolkit-offer__perks">
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Full counselor course curriculum &amp; certification path</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Entire PDF toolkit library included free</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Session-ready worksheets, assessments &amp; pathway tools</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Best long-term value for practicing counselors</li>
+      </ul>
+      {% if has_course_offer %}
+      <div class="toolkit-unlock__price toolkit-unlock__price--teal">
+        ₹{{ counselor_course_price_fmt }}
+        {% if counselor_course_has_discount and counselor_course_mrp_fmt %}
+        <span class="toolkit-unlock__mrp">₹{{ counselor_course_mrp_fmt }}</span>
+        {% endif %}
+      </div>
+      <div class="toolkit-unlock__free-tag">
+        <i class="bx bx-check-circle" aria-hidden="true"></i> Counselor Toolkit worth ₹{{ toolkit_mrp_fmt }} included free
+      </div>
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url }}">
+        <i class="bx bx-book-reader" aria-hidden="true"></i> Enroll now · get toolkit free
+      </a>
+      {% if counselor_course_detail_url %}
+      <a href="{{ counselor_course_detail_url }}" style="margin-top:.65rem;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;">
+        See course curriculum &amp; details
+      </a>
+      {% endif %}
+      {% else %}
+      <div class="toolkit-unlock__free-tag">
+        <i class="bx bx-info-circle" aria-hidden="true"></i> Course enrollment unlocks the toolkit automatically
+      </div>
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('/counselor/Counselor_Course_payment/?auto_pay=1') }}">
+        <i class="bx bx-book-reader" aria-hidden="true"></i> Buy counselor course
+      </a>
+      {% endif %}
+    </div>
+
+    <div class="toolkit-offer" id="toolkit-buy-offer" data-toolkit-buy-card>
       <span class="toolkit-offer__badge toolkit-offer__badge--buy">
         <i class="bx bx-purchase-tag" aria-hidden="true"></i> Toolkit only
       </span>
       <h2 class="toolkit-offer__title">Buy Counselor Toolkit</h2>
       <p class="toolkit-offer__copy">
-        One-time access to the full PDF library — session guides, worksheets, career exploration tools, and more.
+        One-time PDF library access for counselors who want resources first — without the full course.
       </p>
+      <ul class="toolkit-offer__perks">
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> All published counseling PDFs unlocked instantly</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Session guides, worksheets &amp; career exploration packs</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Keep the option to join the course later</li>
+      </ul>
 
-      {% set offer = toolkit_offer|default({}) %}
       <div class="toolkit-promo"
            data-toolkit-promo
            data-phase="{{ offer.phase|default('ended') }}"
@@ -797,98 +979,125 @@
         {% endif %}
       </div>
 
-      <div style="font-size:12px;color:#5b677a;margin-bottom:.75rem;">One-time payment · Instant unlock · Coupon applies only when you complete purchase</div>
+      <div style="font-size:12px;color:#5b677a;margin-bottom:.75rem;">One-time payment · Instant unlock · Coupon applies only when purchase completes</div>
       {% if payment_error %}
       <div class="alert alert-warning">{{ payment_error }}</div>
       {% endif %}
       {% if offer_purchase and payment %}
       <button type="button" class="toolkit-btn toolkit-btn--primary" id="toolkit-pay-btn">
-        <i class="bx bx-cart" aria-hidden="true"></i> Buy Now · ₹<span data-toolkit-pay-label>{{ toolkit_price_fmt }}</span>
+        <i class="bx bx-cart" aria-hidden="true"></i> Buy toolkit · ₹<span data-toolkit-pay-label>{{ toolkit_price_fmt }}</span>
       </button>
       {% elif offer_purchase %}
       <button type="button" class="toolkit-btn toolkit-btn--primary" disabled>
         <i class="bx bx-cart" aria-hidden="true"></i> Buy Now unavailable
       </button>
       {% endif %}
-    </div>
-
-    <div class="toolkit-offer toolkit-offer--featured">
-      <span class="toolkit-offer__badge">
-        <i class="bx bx-gift" aria-hidden="true"></i> Best value
-      </span>
-      <h2 class="toolkit-offer__title">Buy counselor course · toolkit free</h2>
-      <p class="toolkit-offer__copy">
-        Enroll in
-        <strong>{{ counselor_course_title|default('the Career Counselor Course') }}</strong>
-        and unlock the full Counselor Toolkit at no extra cost.
+      <p style="margin:.65rem 0 0;font-size:12px;color:#64748b;line-height:1.4;">
+        Want training too? The course includes this toolkit free — usually the smarter buy.
       </p>
-      {% if has_course_offer %}
-      <div class="toolkit-unlock__price toolkit-unlock__price--teal">
-        ₹{{ counselor_course_price_fmt }}
-        {% if counselor_course_has_discount and counselor_course_mrp_fmt %}
-        <span class="toolkit-unlock__mrp">₹{{ counselor_course_mrp_fmt }}</span>
-        {% endif %}
-      </div>
-      <div class="toolkit-unlock__free-tag">
-        <i class="bx bx-check-circle" aria-hidden="true"></i> Counselor Toolkit included free
-      </div>
-      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url }}">
-        <i class="bx bx-book-reader" aria-hidden="true"></i> Buy course &amp; get toolkit free
-      </a>
-      {% if counselor_course_detail_url %}
-      <a href="{{ counselor_course_detail_url }}" style="margin-top:.55rem;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;">
-        View course details
-      </a>
-      {% endif %}
-      {% else %}
-      <div class="toolkit-unlock__free-tag">
-        <i class="bx bx-info-circle" aria-hidden="true"></i> Course enrollment opens the toolkit automatically
-      </div>
-      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('/counselor/Counselor_Course_payment/?auto_pay=1') }}">
-        <i class="bx bx-book-reader" aria-hidden="true"></i> Buy counselor course
-      </a>
-      {% endif %}
     </div>
+  </div>
+
+  <div class="toolkit-compare">
+    <div class="toolkit-compare__title"><i class="bx bx-git-compare" aria-hidden="true"></i> Quick comparison</div>
+    <table>
+      <thead>
+        <tr>
+          <th>What you get</th>
+          <th>Toolkit only</th>
+          <th>Course + toolkit free</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Counselor Toolkit PDFs</td>
+          <td class="is-yes">Yes</td>
+          <td class="is-yes">Yes · included free</td>
+        </tr>
+        <tr>
+          <td>Structured counselor training</td>
+          <td class="is-no">No</td>
+          <td class="is-yes">Yes</td>
+        </tr>
+        <tr>
+          <td>Certification / course progress</td>
+          <td class="is-no">No</td>
+          <td class="is-yes">Yes</td>
+        </tr>
+        <tr>
+          <td>Best for</td>
+          <td>PDF resources now</td>
+          <td>Building a counseling practice</td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 
   <div class="toolkit-panel" style="margin-bottom:1rem;">
-    <div class="toolkit-panel__title"><i class="bx bx-sparkles" aria-hidden="true"></i> Built for counseling sessions</div>
-    <div class="toolkit-feature-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
-      <div class="toolkit-feature">
-        <i class="bx bx-user-voice" aria-hidden="true"></i>
-        <div><strong>1:1 session structure</strong><span>Guides and prompts for student conversations</span></div>
-      </div>
-      <div class="toolkit-feature">
-        <i class="bx bx-analyse" aria-hidden="true"></i>
-        <div><strong>Assessment interpretation</strong><span>Tools to explain reports with confidence</span></div>
-      </div>
-      <div class="toolkit-feature">
-        <i class="bx bx-briefcase-alt-2" aria-hidden="true"></i>
-        <div><strong>Career exploration packs</strong><span>Compare pathways and shortlist options</span></div>
-      </div>
-      <div class="toolkit-feature">
-        <i class="bx bx-home-heart" aria-hidden="true"></i>
-        <div><strong>Parent engagement</strong><span>Resources for family-aligned decisions</span></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="toolkit-panel toolkit-locked-list">
-    <div class="toolkit-panel__title"><i class="bx bx-library" aria-hidden="true"></i> What is inside</div>
+    <div class="toolkit-panel__title"><i class="bx bx-library" aria-hidden="true"></i> Inside the Counselor Toolkit</div>
     <p style="font-size:13px;color:var(--tk-muted);margin:0 0 .75rem;">
-      Category names stay visible. PDF files unlock after toolkit purchase or a paid counselor course.
+      Preview the categories you unlock. PDF files open after toolkit purchase or course enrollment.
     </p>
-    {% for section in toolkit_index.sections %}
-    {% set tone = cat_tones[(loop.index0 % 9)] %}
-    {% set ico = cat_icons[(loop.index0 % 9)] %}
-    <div class="toolkit-feature">
-      <i class="bx {{ ico }}" aria-hidden="true" style="background:color-mix(in srgb, var(--tk-accent) 12%, transparent);color:var(--tk-accent);"></i>
+    <div class="toolkit-locked-grid">
+      {% for section in toolkit_index.sections %}
+      {% set ico = cat_icons[(loop.index0 % 9)] %}
+      <div class="toolkit-feature">
+        <i class="bx {{ ico }}" aria-hidden="true"></i>
+        <div>
+          <strong>{{ section.title }}</strong>
+          <span>{{ section.count }} resource{{ 's' if section.count != 1 else '' }} ready</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+
+  <header class="toolkit-hero">
+    <div class="toolkit-hero__grid">
       <div>
-        <strong>{{ section.title }}</strong>
+        <div class="toolkit-hero__brand">
+          <i class="bx bx-hive" aria-hidden="true"></i>
+          TopTeen Counselor Platform
+        </div>
+        <h1>Counselor Toolkit for student career guidance</h1>
+        <p>
+          A modern workspace of session guides, worksheets, and exploration tools so you can counsel
+          students with clarity—from first conversation to pathway decisions.
+        </p>
+        {% if just_paid %}
+        <div class="toolkit-alert toolkit-alert--success">
+          <i class="bx bx-check-circle" aria-hidden="true"></i>
+          <div>Payment received. Your counselor toolkit is unlocked.</div>
+        </div>
+        {% elif toolkit_access_via == 'course' %}
+        <div class="toolkit-alert toolkit-alert--info">
+          <i class="bx bx-badge-check" aria-hidden="true"></i>
+          <div>Included with your paid counselor course.</div>
+        </div>
+        {% elif toolkit_access_via == 'purchase' %}
+        <div class="toolkit-alert toolkit-alert--info">
+          <i class="bx bx-lock-open" aria-hidden="true"></i>
+          <div>Unlocked with your toolkit purchase.</div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="toolkit-hero__stats" aria-label="Toolkit summary">
+        <div class="toolkit-hero__stat">
+          <strong>{{ toolkit_index.resource_count }}</strong>
+          <span>Published PDFs</span>
+        </div>
+        <div class="toolkit-hero__stat">
+          <strong>{{ toolkit_index.category_count }}</strong>
+          <span>Guidance categories</span>
+        </div>
+        <div class="toolkit-hero__stat">
+          <strong>Live</strong>
+          <span>Index updates with every upload</span>
+        </div>
       </div>
     </div>
-    {% endfor %}
-  </div>
+  </header>
   {% endif %}
 
   {% if has_toolkit_access %}
