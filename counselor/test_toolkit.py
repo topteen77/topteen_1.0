@@ -82,9 +82,23 @@ class CounselorToolkitTests(TestCase):
             counselor_email="toolkit-counselor@example.com",
             coun_user=self.user,
         )
+        from django.utils import timezone
+        from datetime import timedelta
+
         CounselorToolkitSettings.objects.update_or_create(
             pk=1,
-            defaults={"price": 1000, "max_upload_mb": 1},
+            defaults={
+                "price": 2000,
+                "max_upload_mb": 1,
+                "limited_coupon_code": "TOOLKIT50",
+                "limited_offer_price": 1000,
+                "limited_offer_ends_at": timezone.now() + timedelta(days=7),
+                "full_price_days": 3,
+                "last_chance_coupon_code": "LASTCHANCE",
+                "last_chance_price": 1200,
+                "last_chance_days": 2,
+                "auto_apply_coupon": True,
+            },
         )
 
     def _mark_paid(self, obj_type):
@@ -168,7 +182,12 @@ class CounselorToolkitTests(TestCase):
         locked = self.client.get(reverse("counselor:toolkit", args=[self.counselor.id]))
         self.assertEqual(locked.status_code, 200)
         self.assertContains(locked, "Unlock the toolkit")
+        self.assertContains(locked, "Buy Now")
+        self.assertContains(locked, "toolkit free")
+        self.assertContains(locked, "TOOLKIT50")
+        self.assertContains(locked, "Limited time")
         self.assertContains(locked, "₹1,000")
+        self.assertContains(locked, "₹2,000")
         self.assertNotContains(locked, "Introduction to TopTeen")
 
         resource = CounselorToolkitResource.objects.get(resource_code="CG-01")

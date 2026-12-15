@@ -754,10 +754,42 @@ class CounselorToolkitResourceForm(forms.ModelForm):
 
 @admin.register(CounselorToolkitSettings)
 class CounselorToolkitSettingsAdmin(admin.ModelAdmin):
-    fields = ("price", "max_upload_mb")
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": ("price", "max_upload_mb", "auto_apply_coupon"),
+            },
+        ),
+        (
+            "Limited-time offer",
+            {
+                "fields": (
+                    "limited_coupon_code",
+                    "limited_offer_price",
+                    "limited_offer_ends_at",
+                    "full_price_days",
+                ),
+            },
+        ),
+        (
+            "Last-chance offer",
+            {
+                "fields": (
+                    "last_chance_coupon_code",
+                    "last_chance_price",
+                    "last_chance_days",
+                ),
+            },
+        ),
+    )
 
     def has_add_permission(self, request):
-        if CounselorToolkitSettings.objects.exists():
+        try:
+            if CounselorToolkitSettings.objects.exists():
+                return False
+        except Exception:
+            # Table may not exist yet before migrate; don't break admin home.
             return False
         return super().has_add_permission(request)
 

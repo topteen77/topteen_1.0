@@ -1,19 +1,47 @@
-<tr data-toolkit-row
-    data-toolkit-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} {{ resource.audience }} {{ resource.format_label }}">
-  <td class="toolkit-code">{{ resource.resource_code or "—" }}</td>
-  <td>
-    <div class="fw-semibold">{{ resource.title }}</div>
-    <div class="toolkit-note">PDF · {{ resource.file_size_label }}</div>
-  </td>
-  <td>{{ resource.purpose or "—" }}</td>
-  <td>{{ resource.audience or "—" }}</td>
-  <td>{{ resource.format_label or "PDF" }}</td>
-  <td class="text-nowrap">
+{% set _fmt = (resource.format_label or 'PDF')|lower %}
+{% if 'worksheet' in _fmt %}
+  {% set _ico = 'bx-edit-alt' %}
+  {% set _tone = 'worksheet' %}
+{% elif 'guide' in _fmt or 'handbook' in _fmt %}
+  {% set _ico = 'bx-book-reader' %}
+  {% set _tone = 'guide' %}
+{% elif 'activity' in _fmt or 'kit' in _fmt %}
+  {% set _ico = 'bx-joystick' %}
+  {% set _tone = 'activity' %}
+{% elif 'framework' in _fmt or 'plan' in _fmt %}
+  {% set _ico = 'bx-sitemap' %}
+  {% set _tone = 'framework' %}
+{% else %}
+  {% set _ico = 'bx-file' %}
+  {% set _tone = 'pdf' %}
+{% endif %}
+
+<article class="toolkit-res-card"
+         data-toolkit-row
+         data-toolkit-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} {{ resource.audience }} {{ resource.format_label }}">
+  <div class="toolkit-res-card__top">
+    <span class="toolkit-res-card__icon toolkit-res-card__icon--{{ _tone }}" aria-hidden="true">
+      <i class="bx {{ _ico }}"></i>
+    </span>
+    <span class="toolkit-res-card__code">{{ resource.resource_code or "—" }}</span>
+  </div>
+  <h3 class="toolkit-res-card__title">{{ resource.title }}</h3>
+  <div class="toolkit-res-card__meta">
+    <span><i class="bx bx-group" aria-hidden="true"></i>{{ resource.audience or "Counsellors" }}</span>
+    <span><i class="bx bx-purchase-tag" aria-hidden="true"></i>{{ resource.format_label or "PDF" }}</span>
+    <span><i class="bx bx-hdd" aria-hidden="true"></i>{{ resource.file_size_label }}</span>
+  </div>
+  <div class="toolkit-res-card__actions">
     <button type="button"
-            class="btn btn-sm btn-outline-primary"
+            class="toolkit-btn toolkit-btn--ghost"
             data-toolkit-preview
             data-toolkit-src="{{ url('counselor:toolkit_file', args=[resource.id]) }}?inline=1"
-            data-toolkit-title="{{ resource.title }}">Preview</button>
-    <a class="btn btn-sm btn-link" href="{{ url('counselor:toolkit_file', args=[resource.id]) }}">Download</a>
-  </td>
-</tr>
+            data-toolkit-title="{{ resource.title }}">
+      <i class="bx bx-show" aria-hidden="true"></i> Preview
+    </button>
+    <a class="toolkit-btn toolkit-btn--primary"
+       href="{{ url('counselor:toolkit_file', args=[resource.id]) }}">
+      <i class="bx bx-download" aria-hidden="true"></i> Download
+    </a>
+  </div>
+</article>

@@ -1,15 +1,17 @@
 """
 Import counselor toolkit PDFs from the sample content folder into the database.
 
-Only PDFs are uploaded. When both a short code file (SC05.pdf) and a named file
-(SC05 Student Strengths....pdf) exist for the same id, the named file is used.
-Metadata is taken from the master resource index when available.
+Every PDF is uploaded. Short and long filenames for the same id (for example
+CE03.pdf and CE03 Career Comparison Matrix.pdf) are stored as separate rows when
+their content differs. Metadata from the master resource index is applied to the
+primary id row when available.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from collections import defaultdict
 from pathlib import Path
 
 from django.core.files import File
@@ -32,17 +34,36 @@ def normalize_code(raw: str) -> str | None:
     if not match:
         return None
     prefix = match.group("pre")
-    # CW007 in the sample folder is CW-07 in the master index.
     number = int(match.group("num"))
     if prefix == "CW" and number == 7 and match.group("num").startswith("00"):
         number = 7
     return f"{prefix}-{number:02d}"
 
 
-def parse_code_from_filename(name: str) -> str | None:
-    stem = Path(name).stem
-    # Prefer the leading code token.
-    return normalize_code(stem)
+def parse_base_code_from_filename(name: str) -> str | None:
+    return normalize_code(Path(name).stem)
+
+
+def is_bare_code_filename(path: Path, base_code: str) -> bool:
+    stem = path.stem.upper().replace(" ", "").replace("-", "").replace("_", "")
+    return stem == base_code.replace("-", "")
+
+
+def filename_title(path: Path, base_code: str) -> str:
+    stem = path.stem
+    title = re.sub(r"^[A-Za-z]+\s*-?\s*\d{1,3}\s*", "", stem).strip(" -_")
+    title = re.sub(r"\s+", " ", title)
+    if title:
+        return title
+    return base_code
+
+
+def slug_suffix(path: Path, base_code: str) -> str:
+    title = filename_title(path, base_code)
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").upper()
+    if not slug:
+        return "ALT"
+    return slug[:40]
 
 
 def category_number_from_path(path: Path, root: Path) -> int | None:
@@ -69,20 +90,49 @@ def group_letter_from_path(path: Path, root: Path) -> str | None:
     return None
 
 
-def choose_best_pdf(paths: list[Path]) -> Path:
-    """Prefer the longer descriptive filename over a bare CODE.pdf."""
+def assign_unique_codes(paths_by_base: dict[str, list[Path]]) -> list[tuple[str, str, Path]]:
+    """
+    Return (unique_code, base_code, path) for every PDF.
 
-    def score(path: Path) -> tuple:
-        stem = path.stem
-        code = parse_code_from_filename(path.name) or ""
-        bare = stem.upper().replace(" ", "").replace("-", "") == code.replace("-", "")
-        return (0 if bare else 1, len(stem), -path.stat().st_size)
+    One file keeps the plain base id (preferred for the master index). Extra files
+    for the same base id get a suffix so both PDFs can be stored.
+    """
+    assigned: list[tuple[str, str, Path]] = []
+    used = set()
 
-    return sorted(paths, key=score, reverse=True)[0]
+    def take(code: str) -> str:
+        candidate = code
+        n = 2
+        while candidate in used:
+            candidate = f"{code}-{n}"
+            n += 1
+        used.add(candidate)
+        return candidate
+
+    for base_code, paths in sorted(paths_by_base.items()):
+        paths = sorted(paths, key=lambda p: (is_bare_code_filename(p, base_code), len(p.stem), p.name))
+        # Prefer a descriptive filename for the plain base code.
+        primary = sorted(
+            paths,
+            key=lambda p: (
+                0 if not is_bare_code_filename(p, base_code) else 1,
+                -len(p.stem),
+                p.name,
+            ),
+        )[0]
+        for path in paths:
+            if path == primary:
+                unique = take(base_code)
+            elif is_bare_code_filename(path, base_code):
+                unique = take(f"{base_code}-A")
+            else:
+                unique = take(f"{base_code}-{slug_suffix(path, base_code)}")
+            assigned.append((unique, base_code, path))
+    return assigned
 
 
 class Command(BaseCommand):
-    help = "Upload counselor toolkit PDFs from the sample content folder."
+    help = "Upload every counselor toolkit PDF from the sample content folder."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -141,23 +191,24 @@ class Command(BaseCommand):
             and not p.name.startswith(".")
             and not p.name.startswith("~")
         ]
-        by_code: dict[str, list[Path]] = {}
+        by_base: dict[str, list[Path]] = defaultdict(list)
         skipped = []
         for path in pdfs:
-            code = parse_code_from_filename(path.name)
-            if not code:
+            base = parse_base_code_from_filename(path.name)
+            if not base:
                 skipped.append(f"no code: {path.name}")
                 continue
-            by_code.setdefault(code, []).append(path)
+            by_base[base].append(path)
 
+        assigned = assign_unique_codes(by_base)
         created = updated = unchanged = failed = 0
-        for code in sorted(by_code.keys()):
-            path = choose_best_pdf(by_code[code])
+
+        for unique_code, base_code, path in assigned:
             size = path.stat().st_size
             if size > max_bytes:
                 failed += 1
                 self.stderr.write(
-                    f"SKIP oversized {code}: {size / 1024 / 1024:.2f} MB > {settings.max_upload_mb} MB ({path.name})"
+                    f"SKIP oversized {unique_code}: {size / 1024 / 1024:.2f} MB > {settings.max_upload_mb} MB ({path.name})"
                 )
                 continue
             if path.read_bytes()[:5] != b"%PDF-":
@@ -179,26 +230,37 @@ class Command(BaseCommand):
                         group = candidate
                         break
 
-            meta = meta_by_code.get(code) or {}
-            title = (meta.get("title") or "").strip()
-            if not title:
-                stem = path.stem
-                # Drop leading code from the filename title.
-                title = re.sub(r"^[A-Za-z]+\s*-?\s*\d{1,3}\s*", "", stem).strip(" -_") or stem
-                title = re.sub(r"\s+", " ", title)
-            purpose = (meta.get("purpose") or "").strip()
-            audience = (meta.get("audience") or "").strip()
-            format_label = (meta.get("format") or "PDF").strip() or "PDF"
+            meta = meta_by_code.get(base_code) or {}
+            # Plain base-code rows keep master-index title/purpose; variants use the filename.
+            if unique_code == base_code and meta.get("title"):
+                title = (meta.get("title") or "").strip()
+                purpose = (meta.get("purpose") or "").strip()
+                audience = (meta.get("audience") or "").strip()
+                format_label = (meta.get("format") or "PDF").strip() or "PDF"
+            else:
+                title = filename_title(path, base_code)
+                purpose = (meta.get("purpose") or "").strip()
+                if unique_code != base_code:
+                    purpose = (
+                        f"Additional PDF for {base_code}. "
+                        + (purpose if purpose else "Uploaded from the counselor toolkit content folder.")
+                    ).strip()
+                audience = (meta.get("audience") or "").strip()
+                format_label = "PDF"
+
             try:
-                sort_order = int(code.split("-", 1)[1])
+                sort_order = int(base_code.split("-", 1)[1])
             except Exception:
                 sort_order = 0
+            if unique_code != base_code:
+                sort_order = sort_order * 100 + 1
 
-            existing = CounselorToolkitResource.objects.filter(resource_code=code).first()
+            existing = CounselorToolkitResource.objects.filter(resource_code=unique_code).first()
             if options["dry_run"]:
                 action = "replace" if existing and options["replace"] else ("skip-existing" if existing else "create")
                 self.stdout.write(
-                    f"{action}\t{code}\tcat={cat_num}\tgroup={getattr(group, 'title', '-')}\t{path.name}\t{size}"
+                    f"{action}\t{unique_code}\tbase={base_code}\tcat={cat_num}\t"
+                    f"group={getattr(group, 'title', '-')}\t{path.name}\t{size}"
                 )
                 continue
 
@@ -212,7 +274,7 @@ class Command(BaseCommand):
                 target = existing
                 updated += 1
             else:
-                target = CounselorToolkitResource(resource_code=code)
+                target = CounselorToolkitResource(resource_code=unique_code)
                 created += 1
 
             target.category = category
@@ -227,19 +289,19 @@ class Command(BaseCommand):
             target.original_filename = path.name[:255]
             with path.open("rb") as handle:
                 target.document.save(path.name, File(handle), save=False)
-            # Avoid model.save() re-validating an already-committed FileField as a fresh upload.
             target.save()
             CounselorToolkitResource.objects.filter(pk=target.pk).update(
                 file_size=size,
                 original_filename=path.name[:255],
             )
             target.file_size = size
-            self.stdout.write(self.style.SUCCESS(f"saved {code} <- {path.name} ({target.file_size_label})"))
+            self.stdout.write(self.style.SUCCESS(f"saved {unique_code} <- {path.name} ({target.file_size_label})"))
 
         if options["dry_run"]:
             self.stdout.write(
                 self.style.WARNING(
-                    f"Dry run only. Unique codes={len(by_code)} source_pdfs={len(pdfs)} skipped={len(skipped)}"
+                    f"Dry run only. files={len(assigned)} source_pdfs={len(pdfs)} "
+                    f"unique_base_ids={len(by_base)} skipped={len(skipped)}"
                 )
             )
             return
@@ -247,7 +309,7 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Done. created={created} updated={updated} unchanged={unchanged} failed={failed} "
-                f"unique_codes={len(by_code)} source_pdfs={len(pdfs)}"
+                f"uploaded_rows={CounselorToolkitResource.objects.count()} source_pdfs={len(pdfs)}"
             )
         )
         if skipped:

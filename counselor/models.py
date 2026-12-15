@@ -487,12 +487,12 @@ class CounselorToolkitSettings(models.Model):
     """Singleton. Price is charged only when the counselor has no paid counselor course."""
 
     price = models.PositiveIntegerField(
-        default=1000,
+        default=2000,
         validators=[MinValueValidator(1)],
-        verbose_name="Toolkit price (₹)",
+        verbose_name="Full toolkit price (₹)",
         help_text=(
-            "Counselors who have already paid for a counselor course get the toolkit included. "
-            "Everyone else can buy it at this price."
+            "MRP shown when no coupon is active. Counselors with a paid counselor course "
+            "still get the toolkit included for free."
         ),
     )
     max_upload_mb = models.PositiveIntegerField(
@@ -501,24 +501,90 @@ class CounselorToolkitSettings(models.Model):
         verbose_name="Maximum PDF size (MB)",
         help_text="Each toolkit PDF must be this size or smaller. Only PDF uploads are accepted.",
     )
+    # Limited-time → full price window → last-chance coupon cycle
+    limited_coupon_code = models.CharField(
+        max_length=32,
+        default="TOOLKIT50",
+        blank=True,
+        verbose_name="Limited-time coupon code",
+    )
+    limited_offer_price = models.PositiveIntegerField(
+        default=1000,
+        validators=[MinValueValidator(1)],
+        verbose_name="Limited-time price (₹)",
+        help_text="Charge when the limited-time coupon is applied.",
+    )
+    limited_offer_ends_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Limited-time offer ends at",
+        help_text="After this time, full MRP is shown for Full-price days.",
+    )
+    full_price_days = models.PositiveIntegerField(
+        default=3,
+        validators=[MinValueValidator(1), MaxValueValidator(60)],
+        verbose_name="Full-price days after limited offer",
+        help_text="Days to show full MRP after the limited offer expires.",
+    )
+    last_chance_coupon_code = models.CharField(
+        max_length=32,
+        default="LASTCHANCE",
+        blank=True,
+        verbose_name="Last-chance coupon code",
+    )
+    last_chance_price = models.PositiveIntegerField(
+        default=1200,
+        validators=[MinValueValidator(1)],
+        verbose_name="Last-chance price (₹)",
+    )
+    last_chance_days = models.PositiveIntegerField(
+        default=2,
+        validators=[MinValueValidator(1), MaxValueValidator(30)],
+        verbose_name="Last-chance offer days",
+        help_text="How long the last-chance coupon stays valid after the full-price window.",
+    )
+    auto_apply_coupon = models.BooleanField(
+        default=True,
+        verbose_name="Auto-apply active coupon",
+        help_text="When on, the current phase coupon is applied automatically on the buy page.",
+    )
 
     class Meta:
         verbose_name = "Counselor toolkit settings"
         verbose_name_plural = "Counselor toolkit settings"
 
     def __str__(self):
-        return f"Toolkit ₹{self.price} · max {self.max_upload_mb} MB"
+        return f"Toolkit MRP ₹{self.price} · max {self.max_upload_mb} MB"
 
     def save(self, *args, **kwargs):
         self.pk = 1
+        if self.limited_coupon_code:
+            self.limited_coupon_code = self.limited_coupon_code.strip().upper()
+        if self.last_chance_coupon_code:
+            self.last_chance_coupon_code = self.last_chance_coupon_code.strip().upper()
         super().save(*args, **kwargs)
 
     @classmethod
     def load(cls):
-        obj, _created = cls.objects.get_or_create(
-            pk=1,
-            defaults={"price": 1000, "max_upload_mb": 10},
-        )
+        from django.utils import timezone
+        from datetime import timedelta
+
+        defaults = {
+            "price": 2000,
+            "max_upload_mb": 10,
+            "limited_coupon_code": "TOOLKIT50",
+            "limited_offer_price": 1000,
+            "limited_offer_ends_at": timezone.now() + timedelta(days=7),
+            "full_price_days": 3,
+            "last_chance_coupon_code": "LASTCHANCE",
+            "last_chance_price": 1200,
+            "last_chance_days": 2,
+            "auto_apply_coupon": True,
+        }
+        obj, _created = cls.objects.get_or_create(pk=1, defaults=defaults)
+        if obj.limited_offer_ends_at is None:
+            obj.limited_offer_ends_at = timezone.now() + timedelta(days=7)
+            obj.save(update_fields=["limited_offer_ends_at"])
         return obj
 
     @property
