@@ -754,13 +754,25 @@ class CounselorToolkitResourceForm(forms.ModelForm):
 
 @admin.register(CounselorToolkitSettings)
 class CounselorToolkitSettingsAdmin(admin.ModelAdmin):
+    """Singleton admin for toolkit MRP, coupons, and offer windows."""
+
+    list_display = (
+        "price",
+        "limited_coupon_code",
+        "limited_offer_price",
+        "limited_offer_ends_at",
+        "last_chance_coupon_code",
+        "last_chance_price",
+        "auto_apply_coupon",
+    )
+    list_display_links = ("price", "limited_coupon_code")
     fieldsets = (
         (
             "Pricing",
             {
                 "description": (
-                    "MRP is the full toolkit price. Offer prices and coupon codes below "
-                    "are what counselors see on the unlock page."
+                    "Full toolkit price (MRP) shown on the counselor unlock page. "
+                    "Offer prices and coupon codes below control limited-time and last-chance deals."
                 ),
                 "fields": ("price", "max_upload_mb", "auto_apply_coupon"),
             },
@@ -803,8 +815,13 @@ class CounselorToolkitSettingsAdmin(admin.ModelAdmin):
         return False
 
     def changelist_view(self, request, extra_context=None):
-        CounselorToolkitSettings.load()
-        return super().changelist_view(request, extra_context=extra_context)
+        # Singleton: open the edit form directly so price/coupons are obvious.
+        from django.shortcuts import redirect
+
+        obj = CounselorToolkitSettings.load()
+        return redirect(
+            reverse("admin:counselor_counselortoolkitsettings_change", args=[obj.pk])
+        )
 
 
 @admin.register(CounselorToolkitCategory)
