@@ -465,17 +465,28 @@
     border-radius: 999px;
     padding: .35rem .7rem;
   }
-  .toolkit-offer .toolkit-btn { max-width: none; margin-top: .35rem; }
+  .toolkit-offer .toolkit-btn {
+    max-width: none;
+    margin-top: auto;
+    flex: 0 0 auto; /* don't stretch to fill card height */
+  }
   .toolkit-offer a.toolkit-btn--primary,
   .toolkit-offer a.toolkit-btn--course,
   .toolkit-offer .toolkit-btn--primary,
   .toolkit-offer .toolkit-btn--course {
     text-align: center;
     min-height: 44px;
-    padding: .65rem 1rem !important;
+    height: 44px;
+    padding: 0 1rem !important;
     font-size: 14px !important;
     line-height: 1.2;
     box-sizing: border-box;
+  }
+  .toolkit-coupon-row .toolkit-btn:disabled,
+  .toolkit-coupon-row .toolkit-btn[disabled] {
+    opacity: .55;
+    cursor: not-allowed;
+    pointer-events: none;
   }
   body.ttv2-shell .toolkit-page a.toolkit-btn--course,
   .toolkit-page a.toolkit-btn--course,
@@ -905,8 +916,12 @@
                  autocomplete="off"
                  aria-label="Coupon code"
                  data-toolkit-coupon-input>
-          <button type="button" class="toolkit-btn toolkit-btn--ghost" id="toolkit-coupon-apply" data-toolkit-coupon-apply>
-            Apply
+          <button type="button"
+                  class="toolkit-btn toolkit-btn--ghost"
+                  id="toolkit-coupon-apply"
+                  data-toolkit-coupon-apply
+                  {% if offer.coupon_applied %}disabled aria-disabled="true"{% endif %}>
+            {% if offer.coupon_applied %}Applied{% else %}Apply{% endif %}
           </button>
         </div>
         <p class="toolkit-promo__msg{% if offer.coupon_message and not offer.coupon_applied %} is-error{% endif %}"
@@ -1500,12 +1515,31 @@
     window.__toolkitApplyCoupon = null;
     if (!input || !applyBtn || !applyUrl) return;
 
+    var appliedCode = ((promo && promo.getAttribute('data-applied-coupon')) || '').trim().toUpperCase();
+    var couponApplied = !!(promo && promo.getAttribute('data-coupon-applied') === '1' && appliedCode);
+
     function csrf() {
       var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
       if (el && el.value) return el.value;
       var match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
       return match ? decodeURIComponent(match[1]) : '';
     }
+
+    function setApplyEnabled(enabled, label) {
+      applyBtn.disabled = !enabled;
+      applyBtn.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+      if (label) applyBtn.textContent = label;
+    }
+
+    function syncApplyState() {
+      var code = (input.value || '').trim().toUpperCase();
+      if (couponApplied && code === appliedCode) {
+        setApplyEnabled(false, 'Applied');
+      } else {
+        setApplyEnabled(true, 'Apply');
+      }
+    }
+    syncApplyState();
 
     function applyCoupon(opts) {
       opts = opts || {};
@@ -1518,7 +1552,10 @@
         }
         return Promise.resolve(false);
       }
-      applyBtn.disabled = true;
+      if (couponApplied && code === appliedCode) {
+        return Promise.resolve(true);
+      }
+      setApplyEnabled(false, 'Applying…');
       return fetch(applyUrl, {
         method: 'POST',
         headers: {
@@ -1534,10 +1571,12 @@
               msg.classList.add('is-error');
               msg.textContent = (res.data && res.data.error) || 'Could not apply coupon.';
             }
-            applyBtn.disabled = false;
+            setApplyEnabled(true, 'Apply');
             return false;
           }
-          var offer = (res.data && res.data.offer) || {};
+          appliedCode = code;
+          couponApplied = true;
+          setApplyEnabled(false, 'Applied');
           var next = new URL(window.location.href);
           next.searchParams.set('celebrate', '1');
           if (opts.openPay) next.searchParams.set('pay', '1');
@@ -1549,17 +1588,18 @@
             msg.classList.add('is-error');
             msg.textContent = 'Could not apply coupon. Try again.';
           }
-          applyBtn.disabled = false;
+          setApplyEnabled(true, 'Apply');
           return false;
         });
     }
 
     window.__toolkitApplyCoupon = applyCoupon;
     applyBtn.addEventListener('click', function () { applyCoupon({}); });
+    input.addEventListener('input', syncApplyState);
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        applyCoupon({});
+        if (!applyBtn.disabled) applyCoupon({});
       }
     });
   })();

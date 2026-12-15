@@ -54,6 +54,7 @@ class Command(BaseCommand):
 
         from demo_data.demo_dataset import (
             DEMO_COUNSELOR_EMAIL,
+            DEMO_COUNSELOR_UNPAID_EMAIL,
             DEMO_PASSWORD,
             create_demo_dataset,
             setup_demo_counselor_data,
@@ -74,8 +75,14 @@ class Command(BaseCommand):
                 c = setup_demo_counselor_data()
                 self.stdout.write(
                     self.style.SUCCESS(
-                        f"Demo counselor ready: {DEMO_COUNSELOR_EMAIL} "
+                        f"Paid demo counselor: {DEMO_COUNSELOR_EMAIL} "
                         f"(password: {DEMO_PASSWORD}, id={c.get('counselor_user_id')})"
+                    )
+                )
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Unpaid demo counselor: {DEMO_COUNSELOR_UNPAID_EMAIL} "
+                        f"(password: {DEMO_PASSWORD}, id={c.get('unpaid_counselor_user_id')})"
                     )
                 )
             except Exception as exc:

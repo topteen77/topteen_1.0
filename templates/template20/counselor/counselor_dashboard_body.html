@@ -57,7 +57,11 @@
           <a href="{{ url('counselor:toolkit', args=[counselors.id]) }}"
              class="btn w-100 mb-3 text-white fw-semibold counselor-btn-fixed"
              style="background: #14b8a6; border-bottom: 4px solid #0f766e;">
+            {% if has_toolkit_access %}
             <i class='bx bx-folder-open me-2'></i> COUNSELOR TOOLKIT
+            {% else %}
+            <i class='bx bx-cart-alt me-2'></i> BUY COUNSELOR TOOLKIT
+            {% endif %}
           </a>
           {% endif %}
         </div>
@@ -147,6 +151,33 @@
                 </div>
               </div>
             </div>
+            {% if not has_toolkit_access %}
+            <div class="col-md-12">
+              <div class="counselor-course-card-inner border rounded-3 p-2"
+                style="background:#fff;border-color:#e6e8f0;box-shadow:0 2px 10px rgba(32,36,53,0.06);">
+                <div class="counselor-course-card-main">
+                  <div class="counselor-course-card-thumb-wrap d-flex align-items-center justify-content-center"
+                       style="background:linear-gradient(145deg,#5249DF,#3b34b0);min-width:72px;min-height:72px;border-radius:12px;"
+                       aria-hidden="true">
+                    <i class="bx bx-folder-open fs-24" style="color:#fff;"></i>
+                  </div>
+                  <div class="min-w-0 flex-grow-1">
+                    <p class="fs-15 fw-semibold mb-1 text-break">Unlock Counselor Toolkit</p>
+                    <p class="text-gray fs-11 mb-0">Not unlocked · buy standalone or unlock free with the course</p>
+                    {% if toolkit_price_fmt %}
+                    <p class="fs-13 fw-semibold mb-0 mt-1" style="color:#5249DF;">From ₹{{ toolkit_price_fmt }}</p>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="counselor-course-actions">
+                  <a href="{{ toolkit_url }}" class="btn text-white fw-semibold counselor-btn-fixed text-center"
+                    style="background:#5249DF;border-bottom:4px solid #3a30ca;">
+                    <i class="bx bx-cart-alt me-1" aria-hidden="true"></i>Buy Toolkit
+                  </a>
+                </div>
+              </div>
+            </div>
+            {% endif %}
           </div>
         </div>
         {% endif %}

@@ -2613,6 +2613,44 @@ def CounselorDashboard(request, coun_id=None, initial_view=None):
                         "counselor:view_certificate", args=[coun_id]
                     )
 
+    has_toolkit_access = False
+    toolkit_price_fmt = ""
+    toolkit_mrp_fmt = ""
+    toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+    try:
+        from counselor.toolkit import toolkit_access_for_user, build_toolkit_index
+        from counselor.toolkit_offers import resolve_checkout
+        from counselor.models import CounselorToolkitSettings
+
+        for u in _dashboard_course_users:
+            ok, _via = toolkit_access_for_user(u)
+            if ok:
+                has_toolkit_access = True
+                break
+        outline = build_toolkit_index()
+        toolkit_index = {
+            "sections": [
+                {
+                    "id": section["id"],
+                    "title": section["title"],
+                    "count": section["count"],
+                }
+                for section in outline.get("sections") or []
+            ],
+            "resource_count": outline.get("resource_count") or 0,
+            "category_count": outline.get("category_count") or 0,
+        }
+        if not has_toolkit_access:
+            offer = resolve_checkout(
+                CounselorToolkitSettings.load(),
+                applied_code="",
+                auto_apply=False,
+            )
+            toolkit_price_fmt = offer.get("charge_fmt") or ""
+            toolkit_mrp_fmt = offer.get("mrp_fmt") or ""
+    except Exception:
+        has_toolkit_access = False
+
     # Initialize lightweight context for initial page load
     context = {
         'counselors': counselor,
@@ -2636,6 +2674,11 @@ def CounselorDashboard(request, coun_id=None, initial_view=None):
         'counselor_course_cta': counselor_course_cta,
         'counselor_course_progress_pct': counselor_course_progress_pct,
         'counselor_course_certificate_url': counselor_course_certificate_url,
+        'has_toolkit_access': has_toolkit_access,
+        'toolkit_url': reverse('counselor:toolkit', args=[coun_id]),
+        'toolkit_price_fmt': toolkit_price_fmt,
+        'toolkit_mrp_fmt': toolkit_mrp_fmt,
+        'toolkit_index': toolkit_index,
     }
 
     # New assigned students: derive from notifications emitted by institute assignment.
@@ -4294,11 +4337,55 @@ class CounselorEnrolledCoursesListView(View):
                 }
             )
 
+        # Standalone toolkit buy CTA when course/toolkit is not unlocked yet.
+        has_toolkit_access = False
+        toolkit_price_fmt = ""
+        toolkit_mrp_fmt = ""
+        toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+        try:
+            from counselor.toolkit import toolkit_access_for_user, build_toolkit_index
+            from counselor.toolkit_offers import resolve_checkout
+            from counselor.models import CounselorToolkitSettings
+
+            for u in users:
+                ok, _via = toolkit_access_for_user(u)
+                if ok:
+                    has_toolkit_access = True
+                    break
+            outline = build_toolkit_index()
+            toolkit_index = {
+                "sections": [
+                    {
+                        "id": section["id"],
+                        "title": section["title"],
+                        "count": section["count"],
+                    }
+                    for section in outline.get("sections") or []
+                ],
+                "resource_count": outline.get("resource_count") or 0,
+                "category_count": outline.get("category_count") or 0,
+            }
+            if not has_toolkit_access:
+                offer = resolve_checkout(
+                    CounselorToolkitSettings.load(),
+                    applied_code="",
+                    auto_apply=False,
+                )
+                toolkit_price_fmt = offer.get("charge_fmt") or ""
+                toolkit_mrp_fmt = offer.get("mrp_fmt") or ""
+        except Exception:
+            has_toolkit_access = False
+
         ctx = {
             "coun_id": counselor_id,
             "counselor": counselor,
             "counselor_institute": counselor.counselor_admin,
             "enrolled_courses": enrolled_cards,
+            "has_toolkit_access": has_toolkit_access,
+            "toolkit_url": reverse("counselor:toolkit", args=[counselor_id]),
+            "toolkit_price_fmt": toolkit_price_fmt,
+            "toolkit_mrp_fmt": toolkit_mrp_fmt,
+            "toolkit_index": toolkit_index,
         }
 
         # Unified v2 shell loads content via AJAX (?ttv2_partial=1). In that mode we must return
@@ -5895,36 +5982,50 @@ class CounselorLoginView(TemplateView):
                 self.request,
                 user_types=[choices.UserType.COUNSELOR],
             ))
-            # Prefer the official Demo Counselor card when present.
+            # Official paid + unpaid demo counselor cards.
             try:
-                from demo_data.demo_dataset import DEMO_COUNSELOR_EMAIL
+                from demo_data.demo_dataset import (
+                    DEMO_COUNSELOR_EMAIL,
+                    DEMO_COUNSELOR_UNPAID_EMAIL,
+                )
                 from django.core.signing import Signer
                 from users.models import User
 
-                official = (
-                    User.objects.filter(
-                        email=DEMO_COUNSELOR_EMAIL,
-                        is_demo_account=True,
-                        is_active=True,
-                        user_type=choices.UserType.COUNSELOR,
-                    )
-                    .order_by("id")
-                    .first()
+                signer = Signer()
+                cards = []
+                specs = (
+                    (DEMO_COUNSELOR_EMAIL, "Demo Counselor (Paid)", "Paid · course + toolkit"),
+                    (DEMO_COUNSELOR_UNPAID_EMAIL, "Demo Counselor (Unpaid)", "Unpaid · locked toolkit"),
                 )
-                if official:
-                    signer = Signer()
-                    context["demo_accounts"] = [
+                for email, fallback_name, role_label in specs:
+                    user = (
+                        User.objects.filter(
+                            email=email,
+                            is_demo_account=True,
+                            is_active=True,
+                            user_type=choices.UserType.COUNSELOR,
+                        )
+                        .order_by("id")
+                        .first()
+                    )
+                    if not user:
+                        continue
+                    cards.append(
                         {
-                            "token": signer.sign_object({"demo_user_id": official.pk}),
-                            "name": official.name or "Demo Counselor",
-                            "role_label": "Counselor",
+                            "token": signer.sign_object({"demo_user_id": user.pk}),
+                            "name": user.name or fallback_name,
+                            "role_label": role_label,
                             "student_class": "",
                         }
-                    ]
+                    )
+                if cards:
+                    context["demo_accounts"] = cards
             except Exception:
                 pass
-            context["demo_section_title"] = "Demo counselor account"
-            context["demo_section_subtitle"] = "Click the card to open the counselor dashboard."
+            context["demo_section_title"] = "Demo counselor accounts"
+            context["demo_section_subtitle"] = (
+                "Paid = course enrolled + toolkit unlocked. Unpaid = locked toolkit buy page. Click a card to log in."
+            )
         else:
             context.update(empty_demo_login_context())
         return context

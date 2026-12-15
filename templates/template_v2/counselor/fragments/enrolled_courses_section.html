@@ -128,3 +128,76 @@
   </div>
 </div>
 {% endif %}
+
+{% if not has_toolkit_access %}
+{% set _tk_index = toolkit_index|default({'sections': [], 'resource_count': 0}) %}
+{% set _tk_icons = ['bx-compass','bx-message-rounded-dots','bx-brain','bx-map-alt','bx-layer','bx-edit','bx-group','bx-trip','bx-book-bookmark'] %}
+<div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;">
+  <div class="ttv2-enrolled-courses-head">
+    <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(82,73,223,.12);color:#5249DF;">
+      <i class="bx bx-briefcase-alt-2"></i>
+    </div>
+    <div class="ttv2-enrolled-courses-head__text">
+      <h2 class="ttv2-enrolled-courses-title">Counselor Toolkit</h2>
+      <p class="ttv2-enrolled-courses-sub">
+        {% if _tk_index.resource_count %}{{ _tk_index.resource_count }}{% else %}162{% endif %}
+        ready-to-use PDFs for sessions — buy standalone, or unlock free with the course above.
+      </p>
+    </div>
+  </div>
+
+  <div class="ttv2-enrolled-courses-list">
+    <article class="ttv2-course-card">
+      <div class="ttv2-course-card__thumb" aria-hidden="true" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#5249DF,#3b34b0);">
+        <i class="bx bx-folder-open" style="font-size:2rem;color:#fff;"></i>
+      </div>
+
+      <div class="ttv2-course-card__content">
+        <div class="ttv2-course-card__top">
+          <h3 class="ttv2-course-card__title">Unlock Counselor Toolkit</h3>
+          <span class="ttv2-course-card__tag">Not unlocked</span>
+        </div>
+        <p style="margin:.35rem 0 0;font-size:13px;color:#5b677a;line-height:1.4;">
+          {% if toolkit_price_fmt %}
+            Toolkit only from ₹{{ toolkit_price_fmt }}{% if toolkit_mrp_fmt and toolkit_mrp_fmt != toolkit_price_fmt %} <span style="text-decoration:line-through;opacity:.65;">₹{{ toolkit_mrp_fmt }}</span>{% endif %}.
+          {% else %}
+            Buy the toolkit alone if you do not need the full counselor course.
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="ttv2-course-card__actions">
+        <a href="{{ toolkit_url }}"
+           class="ttv2-course-action ttv2-course-action--primary">
+          <i class="bx bx-cart-alt" aria-hidden="true"></i>
+          <span>Buy Toolkit</span>
+        </a>
+      </div>
+    </article>
+  </div>
+
+  {% if _tk_index.sections %}
+  <div class="ttv2-toolkit-inside" style="margin-top:1rem;padding-top:.85rem;border-top:1px solid #e8ecf2;">
+    <div style="display:flex;align-items:center;gap:.4rem;font-size:14px;font-weight:800;color:#142033;margin-bottom:.35rem;">
+      <i class="bx bx-library" aria-hidden="true" style="color:#5249DF;font-size:1.1rem;"></i>
+      Inside the Counselor Toolkit
+    </div>
+    <p style="margin:0 0 .75rem;font-size:12px;color:#5b677a;line-height:1.4;">
+      Preview the categories you unlock. PDF files open after toolkit purchase or course enrollment.
+    </p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.5rem;">
+      {% for section in _tk_index.sections %}
+      {% set ico = _tk_icons[(loop.index0 % 9)] %}
+      <div style="display:flex;gap:.55rem;align-items:flex-start;padding:.65rem .7rem;border:1px solid #e8ecf2;border-radius:12px;background:#fafbff;">
+        <i class="bx {{ ico }}" aria-hidden="true" style="color:#5249DF;font-size:1.15rem;margin-top:1px;"></i>
+        <div>
+          <strong style="display:block;font-size:13px;color:#142033;line-height:1.25;">{{ section.title }}</strong>
+          <span style="font-size:12px;color:#5b677a;">{{ section.count }} resource{{ 's' if section.count != 1 else '' }} ready</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}

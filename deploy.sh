@@ -129,7 +129,7 @@ print_urls() {
   log " Admin email:      ${admin_email}"
   log " Admin pass:       ${admin_password}"
   log " Student login:    ${base}/user/login/   (demo students here)"
-  log " Counselor login:  ${base}/counselor/auth/login/  (demo counselor only)"
+  log " Counselor login:  ${base}/counselor/auth/login/  (paid + unpaid demo counselors)"
   log " Demo password:    demo123"
   log "=============================================="
   echo ""

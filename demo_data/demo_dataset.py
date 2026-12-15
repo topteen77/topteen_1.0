@@ -38,6 +38,8 @@ DEMO_PASSWORD = "demo123"
 DEMO_EMAIL_DOMAIN = "topteen.demo"
 INSTITUTE_SLUG = "demo-institute"
 DEMO_COUNSELOR_EMAIL = f"demo_counselor@{DEMO_EMAIL_DOMAIN}"
+DEMO_COUNSELOR_UNPAID_EMAIL = f"demo_counselor_unpaid@{DEMO_EMAIL_DOMAIN}"
+DEMO_COUNSELOR_EMAILS = (DEMO_COUNSELOR_EMAIL, DEMO_COUNSELOR_UNPAID_EMAIL)
 
 # RIASEC order used by report views and gernate_graph for test1/test2
 RIASEC = ["Realistic", "Investigative", "Artistic", "Social", "Enterprising", "Conventional"]
@@ -1034,28 +1036,90 @@ def reset_demo_data():
     return create_demo_dataset()
 
 
-def _delete_demo_counselor_only():
-    """
-    Remove only the demo counselor account (by email). Does not touch student/institute demo.
-    Uses is_demo_account + counselor email; not is_system_demo so student reset does not delete this user.
-    """
-    u = User.objects.complete().filter(email=DEMO_COUNSELOR_EMAIL).first()
+def _delete_demo_counselor_by_email(email):
+    """Remove one demo counselor user (and related rows) by email."""
+    u = User.objects.complete().filter(email=email).first()
     if not u:
         return
     uid = u.id
     for pay in Payment.objects.complete().filter(user_id=uid):
-        pay.delete(hard_delete=True)
+        try:
+            with transaction.atomic():
+                pay.delete(hard_delete=True)
+        except Exception:
+            Payment.objects.filter(pk=pay.pk).update(is_success=choices.YesNoChoices.NO)
     VideoProgress.objects.filter(user_id=uid).delete()
     QuizResults.objects.filter(user_id=uid).delete()
     CounselorCertification.objects.filter(user_id=uid).delete()
-    Counselor.objects.filter(coun_user_id=uid).delete()
-    u.delete(hard_delete=True)
+    # Hard-delete Counselor rows: soft-delete keeps unique counselor_email occupied.
+    for coun in Counselor.objects.complete().filter(coun_user_id=uid):
+        coun.delete(hard_delete=True)
+    for coun in Counselor.objects.complete().filter(counselor_email=email):
+        coun.delete(hard_delete=True)
+    try:
+        # Nested atomic = savepoint so a cascade miss does not abort the outer txn.
+        with transaction.atomic():
+            u.delete(hard_delete=True)
+    except Exception:
+        # Avoid cascade failures (missing optional tables); retire the email instead.
+        User.objects.filter(pk=uid).update(
+            is_active=False,
+            is_demo_account=False,
+            email=f"retired_{uid}_{email}"[:254],
+        )
+
+
+def _delete_demo_counselor_only():
+    """
+    Remove paid + unpaid demo counselor accounts. Does not touch student/institute demo.
+    Uses is_demo_account + counselor emails; not is_system_demo so student reset does not delete them.
+    """
+    for email in DEMO_COUNSELOR_EMAILS:
+        _delete_demo_counselor_by_email(email)
+
+
+def _create_demo_counselor_user(*, email, name, institute, assign_students=False, config=None):
+    """Create User + Counselor row for a demo counselor account."""
+    cw = User(
+        email=email,
+        name=name,
+        user_type=choices.UserType.COUNSELOR,
+        is_demo_account=True,
+        is_system_demo=False,
+    )
+    cw.set_password(DEMO_PASSWORD)
+    cw.save()
+
+    counselor_obj = Counselor.objects.create(
+        counselor_name=name,
+        counselor_email=email,
+        coun_user=cw,
+        counselor_admin=institute,
+    )
+    if assign_students and config is not None:
+        try:
+            from institute.models import StudentManagement
+
+            sids = list(getattr(config, "student_user_ids", []) or [])
+            if institute and sids:
+                sms = list(
+                    StudentManagement.objects.filter(
+                        institute=institute, student_id__in=sids
+                    ).values_list("id", flat=True)
+                )
+                if sms:
+                    counselor_obj.students.set(sms)
+        except Exception:
+            pass
+    return cw, counselor_obj
 
 
 def setup_demo_counselor_data(config=None):
     """
-    Create demo counselor user + Counselor profile + successful payment + course progress.
-    Separate from student demo data. Links to demo institute if it exists (slug demo-institute).
+    Create paid + unpaid demo counselor accounts.
+
+    - Paid: course payment + progress (toolkit unlocked via course).
+    - Unpaid: no course/toolkit purchase (locked toolkit buy page).
     """
     if config is None:
         config = DemoDatasetConfig.get_singleton()
@@ -1071,52 +1135,44 @@ def setup_demo_counselor_data(config=None):
     with transaction.atomic():
         _delete_demo_counselor_only()
 
-        cw = User(
+        paid_user, paid_counselor = _create_demo_counselor_user(
             email=DEMO_COUNSELOR_EMAIL,
-            name="Demo Counselor",
-            user_type=choices.UserType.COUNSELOR,
-            is_demo_account=True,
-            is_system_demo=False,
+            name="Demo Counselor (Paid)",
+            institute=institute,
+            assign_students=True,
+            config=config,
         )
-        cw.set_password(DEMO_PASSWORD)
-        cw.save()
-
-        counselor_obj = Counselor.objects.create(
-            counselor_name="Demo Counselor",
-            coun_user=cw,
-            counselor_admin=institute,
-        )
-        # Assign demo students (if present) to the demo counselor so counselor dashboards show non-zero students.
-        try:
-            from institute.models import StudentManagement
-
-            sids = list(getattr(config, "student_user_ids", []) or [])
-            if institute and sids:
-                sms = list(
-                    StudentManagement.objects.filter(institute=institute, student_id__in=sids).values_list("id", flat=True)
-                )
-                if sms:
-                    counselor_obj.students.set(sms)
-        except Exception:
-            pass
-        create_counselor_course_payment(cw, course_c)
+        create_counselor_course_payment(paid_user, course_c)
         state = getattr(config, "demo_counselor_course_state", None) or DemoCounselorCourseState.PASSED
-        apply_demo_counselor_course_state(cw, state)
+        apply_demo_counselor_course_state(paid_user, state)
 
-        config.counselor_user_id = cw.id
-        config.counselor_id = counselor_obj.id
+        unpaid_user, unpaid_counselor = _create_demo_counselor_user(
+            email=DEMO_COUNSELOR_UNPAID_EMAIL,
+            name="Demo Counselor (Unpaid)",
+            institute=institute,
+            assign_students=False,
+            config=config,
+        )
+
+        config.counselor_user_id = paid_user.id
+        config.counselor_id = paid_counselor.id
         config.save(
             update_fields=["counselor_user_id", "counselor_id", "updated_at"]
         )
 
     return {
-        "counselor_user_id": cw.id,
-        "counselor_id": counselor_obj.id,
+        "counselor_user_id": paid_user.id,
+        "counselor_id": paid_counselor.id,
+        "unpaid_counselor_user_id": unpaid_user.id,
+        "unpaid_counselor_id": unpaid_counselor.id,
+        "paid_email": DEMO_COUNSELOR_EMAIL,
+        "unpaid_email": DEMO_COUNSELOR_UNPAID_EMAIL,
+        "password": DEMO_PASSWORD,
     }
 
 
 def remove_demo_counselor_data():
-    """Remove demo counselor only; clear counselor IDs in config."""
+    """Remove paid + unpaid demo counselors; clear counselor IDs in config."""
     _delete_demo_counselor_only()
     config = DemoDatasetConfig.get_singleton()
     config.counselor_user_id = None
@@ -1125,7 +1181,7 @@ def remove_demo_counselor_data():
 
 
 def reset_demo_counselor_data():
-    """Delete and recreate demo counselor from current config."""
+    """Delete and recreate paid + unpaid demo counselors from current config."""
     return setup_demo_counselor_data()
 
 
