@@ -5895,6 +5895,36 @@ class CounselorLoginView(TemplateView):
                 self.request,
                 user_types=[choices.UserType.COUNSELOR],
             ))
+            # Prefer the official Demo Counselor card when present.
+            try:
+                from demo_data.demo_dataset import DEMO_COUNSELOR_EMAIL
+                from django.core.signing import Signer
+                from users.models import User
+
+                official = (
+                    User.objects.filter(
+                        email=DEMO_COUNSELOR_EMAIL,
+                        is_demo_account=True,
+                        is_active=True,
+                        user_type=choices.UserType.COUNSELOR,
+                    )
+                    .order_by("id")
+                    .first()
+                )
+                if official:
+                    signer = Signer()
+                    context["demo_accounts"] = [
+                        {
+                            "token": signer.sign_object({"demo_user_id": official.pk}),
+                            "name": official.name or "Demo Counselor",
+                            "role_label": "Counselor",
+                            "student_class": "",
+                        }
+                    ]
+            except Exception:
+                pass
+            context["demo_section_title"] = "Demo counselor account"
+            context["demo_section_subtitle"] = "Click the card to open the counselor dashboard."
         else:
             context.update(empty_demo_login_context())
         return context
