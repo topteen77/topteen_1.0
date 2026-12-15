@@ -117,9 +117,9 @@ def resolve_checkout(settings, applied_code=None, auto_apply=None, now=None):
         coupon_ok = True
         charge = offer_price
         coupon_message = (
-            "Limited-time offer auto-applied."
+            "Limited-time offer applied."
             if phase == PHASE_LIMITED
-            else "Last-chance offer auto-applied."
+            else "Last-chance offer applied."
         )
 
     if phase == PHASE_LIMITED:

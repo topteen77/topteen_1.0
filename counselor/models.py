@@ -546,7 +546,11 @@ class CounselorToolkitSettings(models.Model):
     auto_apply_coupon = models.BooleanField(
         default=True,
         verbose_name="Auto-apply active coupon",
-        help_text="When on, the current phase coupon is applied automatically on the buy page.",
+        help_text=(
+            "When on, the current phase coupon is filled and applied on the buy page "
+            "if the counselor does not tap Apply. The discount only takes effect when "
+            "payment completes — browsing or leaving does not consume the coupon."
+        ),
     )
 
     class Meta:

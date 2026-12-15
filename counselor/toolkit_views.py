@@ -338,7 +338,10 @@ def update_counselor_toolkit_payment(request):
         obj_type=choices.PaymentObjectType.COUNSELOR_TOOLKIT,
     )
     if payment.is_success == choices.YesNoChoices.YES:
+        request.session.pop(SESSION_COUPON_KEY, None)
         return JsonResponse({"success": True, "already_paid": True})
     if not payment.update_payment(gateway_payment_id, gateway_order_id, gateway_signature):
         return JsonResponse({"success": False, "error": "Payment could not be verified."}, status=400)
+    # Coupon only “counts” once payment succeeds; clear the preview session code.
+    request.session.pop(SESSION_COUPON_KEY, None)
     return JsonResponse({"success": True})

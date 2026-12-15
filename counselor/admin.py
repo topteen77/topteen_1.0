@@ -756,14 +756,19 @@ class CounselorToolkitResourceForm(forms.ModelForm):
 class CounselorToolkitSettingsAdmin(admin.ModelAdmin):
     fieldsets = (
         (
-            None,
+            "Pricing",
             {
+                "description": (
+                    "MRP is the full toolkit price. Offer prices and coupon codes below "
+                    "are what counselors see on the unlock page."
+                ),
                 "fields": ("price", "max_upload_mb", "auto_apply_coupon"),
             },
         ),
         (
             "Limited-time offer",
             {
+                "description": "Shown until Limited-time offer ends at. Coupon + offer price are controlled here.",
                 "fields": (
                     "limited_coupon_code",
                     "limited_offer_price",
@@ -775,6 +780,7 @@ class CounselorToolkitSettingsAdmin(admin.ModelAdmin):
         (
             "Last-chance offer",
             {
+                "description": "After the full-price window, this coupon and price unlock for Last-chance offer days.",
                 "fields": (
                     "last_chance_coupon_code",
                     "last_chance_price",

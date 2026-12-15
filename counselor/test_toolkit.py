@@ -188,6 +188,8 @@ class CounselorToolkitTests(TestCase):
         self.assertContains(locked, "Limited time")
         self.assertContains(locked, "₹1,000")
         self.assertContains(locked, "₹2,000")
+        self.assertContains(locked, "Coupon")
+        self.assertNotContains(locked, "auto-applied")
         self.assertNotContains(locked, "Introduction to TopTeen")
 
         resource = CounselorToolkitResource.objects.get(resource_code="CG-01")
