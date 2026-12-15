@@ -1,3 +1,5 @@
+import os
+
 from django.db import models
 from institute.models import Institute, StudentManagement
 from psychometric_tests.models import PsychometricTestPayment
@@ -472,3 +474,206 @@ class FollowUpStatus(BaseModel):
 #     gateway_receipt=models.CharField(max_length=120,blank=True,null=True)
 #     test_type = models.SmallIntegerField(choices=choices.PsychometricTestType.CHOICES)
 #     is_success = models.SmallIntegerField(choices=choices.YesNoChoices.CHOICES,default=choices.YesNoChoices.NO)
+
+
+def toolkit_pdf_upload_to(instance, filename):
+    base = os.path.basename(filename or "document.pdf")
+    code = (getattr(instance, "resource_code", None) or "resource").strip() or "resource"
+    safe_code = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in code)[:40]
+    return f"counselor_toolkit/{safe_code}-{base}"
+
+
+class CounselorToolkitSettings(models.Model):
+    """Singleton. Price is charged only when the counselor has no paid counselor course."""
+
+    price = models.PositiveIntegerField(
+        default=1000,
+        validators=[MinValueValidator(1)],
+        verbose_name="Toolkit price (₹)",
+        help_text=(
+            "Counselors who have already paid for a counselor course get the toolkit included. "
+            "Everyone else can buy it at this price."
+        ),
+    )
+    max_upload_mb = models.PositiveIntegerField(
+        default=10,
+        validators=[MinValueValidator(1), MaxValueValidator(200)],
+        verbose_name="Maximum PDF size (MB)",
+        help_text="Each toolkit PDF must be this size or smaller. Only PDF uploads are accepted.",
+    )
+
+    class Meta:
+        verbose_name = "Counselor toolkit settings"
+        verbose_name_plural = "Counselor toolkit settings"
+
+    def __str__(self):
+        return f"Toolkit ₹{self.price} · max {self.max_upload_mb} MB"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _created = cls.objects.get_or_create(
+            pk=1,
+            defaults={"price": 1000, "max_upload_mb": 10},
+        )
+        return obj
+
+    @property
+    def max_upload_bytes(self):
+        return int(self.max_upload_mb) * 1024 * 1024
+
+
+class CounselorToolkitCategory(models.Model):
+    """A section of the master resource index. The counselor index is built from these rows."""
+
+    title = models.CharField(max_length=255)
+    objective = models.TextField(
+        blank=True,
+        help_text="Short purpose of this category, shown above its resources.",
+    )
+    note = models.TextField(
+        blank=True,
+        help_text="Optional note for counselors, such as how this category should be used.",
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+    is_published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("sort_order", "id")
+        verbose_name = "Counselor toolkit category"
+        verbose_name_plural = "Counselor toolkit categories"
+
+    def __str__(self):
+        return self.title
+
+
+class CounselorToolkitGroup(models.Model):
+    """Optional subsection inside a category (for example A. Student Worksheets)."""
+
+    category = models.ForeignKey(
+        CounselorToolkitCategory,
+        on_delete=models.CASCADE,
+        related_name="groups",
+    )
+    title = models.CharField(max_length=255)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("sort_order", "id")
+        verbose_name = "Counselor toolkit section"
+        verbose_name_plural = "Counselor toolkit sections"
+
+    def __str__(self):
+        return f"{self.category.title} — {self.title}"
+
+
+class CounselorToolkitResource(models.Model):
+    """One PDF in the counselor toolkit. The public index is generated from these rows."""
+
+    category = models.ForeignKey(
+        CounselorToolkitCategory,
+        on_delete=models.CASCADE,
+        related_name="resources",
+    )
+    group = models.ForeignKey(
+        CounselorToolkitGroup,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resources",
+        verbose_name="Section",
+    )
+    resource_code = models.CharField(
+        max_length=32,
+        blank=True,
+        verbose_name="ID",
+        help_text="Index id, for example CG-01 or SC-02.",
+    )
+    title = models.CharField(max_length=255, verbose_name="Resource")
+    purpose = models.TextField(blank=True)
+    audience = models.CharField(max_length=120, blank=True, verbose_name="Target audience")
+    format_label = models.CharField(
+        max_length=80,
+        default="PDF",
+        verbose_name="Format",
+        help_text="How the resource is described in the index. The file itself must be a PDF.",
+    )
+    document = models.FileField(upload_to=toolkit_pdf_upload_to)
+    file_size = models.PositiveIntegerField(default=0, editable=False)
+    original_filename = models.CharField(max_length=255, blank=True, editable=False)
+    is_published = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("sort_order", "resource_code", "id")
+        verbose_name = "Counselor toolkit document"
+        verbose_name_plural = "Counselor toolkit"
+
+    def __str__(self):
+        code = (self.resource_code or "").strip()
+        if code:
+            return f"{code} {self.title}"
+        return self.title
+
+    def clean(self):
+        super().clean()
+        if self.group_id and self.category_id and self.group.category_id != self.category_id:
+            raise ValidationError({"group": "Section must belong to the selected category."})
+        document = self.document
+        if not document:
+            raise ValidationError({"document": "Upload a PDF."})
+        if not getattr(document, "_committed", True):
+            validate_toolkit_pdf(document)
+
+    def save(self, *args, **kwargs):
+        document = self.document
+        if document and not getattr(document, "_committed", True):
+            self.file_size = int(getattr(document, "size", 0) or 0)
+            self.original_filename = os.path.basename(getattr(document, "name", "") or "")[:255]
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def file_size_label(self):
+        return format_toolkit_file_size(self.file_size)
+
+
+def format_toolkit_file_size(num):
+    size = float(int(num or 0))
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            if unit == "B":
+                return f"{int(size)} B"
+            return f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{int(num or 0)} B"
+
+
+def validate_toolkit_pdf(uploaded):
+    """Reject anything that is not a PDF, and reject files over the admin size limit."""
+    name = os.path.basename(getattr(uploaded, "name", "") or "")
+    if not name.lower().endswith(".pdf"):
+        raise ValidationError("Only PDF files can be uploaded to the counselor toolkit.")
+    size = int(getattr(uploaded, "size", 0) or 0)
+    limit = CounselorToolkitSettings.load()
+    if size <= 0:
+        raise ValidationError("The PDF is empty.")
+    if size > limit.max_upload_bytes:
+        raise ValidationError(
+            f"This PDF is {format_toolkit_file_size(size)}. "
+            f"The maximum is {limit.max_upload_mb} MB (Counselor toolkit settings)."
+        )
+    header = b""
+    if hasattr(uploaded, "read"):
+        try:
+            header = uploaded.read(5) or b""
+        finally:
+            if hasattr(uploaded, "seek"):
+                uploaded.seek(0)
+    if header and header != b"%PDF-":
+        raise ValidationError("Only PDF files can be uploaded to the counselor toolkit.")

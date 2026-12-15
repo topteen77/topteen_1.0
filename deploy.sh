@@ -112,7 +112,27 @@ warn_if_ports_busy() {
 }
 
 print_urls() {
-  log "App (HTTP):     $DEPLOY_HEALTH_URL"
+  local app_port="${APP_PORT:-80}"
+  local base="http://localhost"
+  [ "$app_port" != "80" ] && base="http://localhost:${app_port}"
+  [ -n "${DEPLOY_HEALTH_URL:-}" ] && base="${DEPLOY_HEALTH_URL%/}"
+
+  local admin_email="${LOCAL_ADMIN_EMAIL:-$(read_env_var LOCAL_ADMIN_EMAIL)}"
+  local admin_password="${LOCAL_ADMIN_PASSWORD:-$(read_env_var LOCAL_ADMIN_PASSWORD)}"
+  admin_email="${admin_email:-admin@topteen.careers}"
+  admin_password="${admin_password:-Admin@12345}"
+
+  echo ""
+  log "=============================================="
+  log " App URL:          ${base}/"
+  log " Admin URL:        ${base}/admin/"
+  log " Admin email:      ${admin_email}"
+  log " Admin pass:       ${admin_password}"
+  log " Student login:    ${base}/user/login/   (demo students here)"
+  log " Counselor login:  ${base}/counselor/auth/login/  (demo counselor only)"
+  log " Demo password:    demo123"
+  log "=============================================="
+  echo ""
   if [ -f "${SSL_CERT_PATH:-./ssl}/cert.pem" ]; then
     HTTPS_PORT="${HTTPS_PORT:-443}"
     log "App (HTTPS):    https://${PRODUCTION_DOMAIN} (production) or https://${STAGING_IP}:${HTTPS_PORT} (staging)"
@@ -224,13 +244,16 @@ do_build_web() {
 }
 
 do_up() {
-  warn_if_ports_busy
-  log "Starting containers (DB_MODE=$DB_MODE)..."
+  # Stop this project's stack first so APP_PORT/HTTPS_PORT held by our own
+  # nginx do not fail the busy-port check on redeploy.
+  log "Stopping previous containers (if any)..."
   run_compose $COMPOSE_FILES down 2>/dev/null || true
   for name in topteens_web_1 topteens_nginx_1 topteens-web-1 topteens-nginx-1; do
     docker rm -f "$name" 2>/dev/null || true
   done
-  docker ps -a --filter "name=topteens" --format "{{.ID}}" 2>/dev/null | xargs -r docker rm -f 2>/dev/null || true
+  docker ps -a --filter "name=${COMPOSE_PROJECT_NAME}" --format "{{.ID}}" 2>/dev/null | xargs -r docker rm -f 2>/dev/null || true
+  warn_if_ports_busy
+  log "Starting containers (DB_MODE=$DB_MODE)..."
   if ! run_compose $COMPOSE_FILES up -d; then
     err "Start failed. Stopping partial start..."
     run_compose $COMPOSE_FILES down 2>/dev/null || true
@@ -252,8 +275,18 @@ do_up_web() {
 }
 
 do_migrate() {
+  # Order matters on a fresh local DB:
+  # 1) sync_legacy_schema creates tables for apps with empty migrations/ packages
+  # 2) migrate --fake-initial applies real migrations, faking CreateModel when
+  #    tables already exist (avoids "Table already exists" after legacy sync)
+  log "Syncing legacy apps with empty migration packages..."
+  if run_compose $COMPOSE_FILES exec -T web python manage.py sync_legacy_schema; then
+    log "Legacy schema sync OK."
+  else
+    log "Legacy schema sync failed or skipped. Continuing..."
+  fi
   log "Running database migrations..."
-  if run_compose $COMPOSE_FILES exec -T web python manage.py migrate --noinput 2>/dev/null; then
+  if run_compose $COMPOSE_FILES exec -T web python manage.py migrate --noinput --run-syncdb --fake-initial; then
     log "Migrations OK."
   else
     log "Migrations failed or skipped (DB may be initializing). Continuing..."
@@ -269,14 +302,83 @@ do_collectstatic() {
   fi
 }
 
-health_check() {
-  local url="$1" retries="$2" interval="$3" i=1
-  while [ "$i" -le "$retries" ]; do
-    if curl -sf --max-time 10 "$url" >/dev/null 2>&1; then
-      log "Health check OK ($url)."
+do_seed_demo_data() {
+  local seed="${SEED_DEMO_DATA:-$(read_env_var SEED_DEMO_DATA)}"
+  seed="$(echo "${seed:-}" | tr '[:upper:]' '[:lower:]')"
+  case "$seed" in
+    true|1|yes) ;;
+    *)
+      log "Skipping demo data seed (set SEED_DEMO_DATA=True to enable demo login cards)."
       return 0
-    fi
-    log "  Health check $i/$retries failed, retry in ${interval}s..."
+      ;;
+  esac
+  log "Seeding local demo accounts (SHOW_DEMO_ACCOUNT_ON_DEVELOPMENT + demo users)..."
+  if run_compose $COMPOSE_FILES exec -T web \
+      python manage.py setup_local_demo --with-counselor --force; then
+    log "Demo data ready. Students: /student/login/  Counselor: /counselor/auth/login/"
+    log "Demo password: demo123"
+  else
+    log "Demo data seed failed or partial. Continuing..."
+  fi
+}
+
+do_ensure_local_admin() {
+  # Fresh local MySQL has no staff user — create/update from .env LOCAL_ADMIN_*.
+  local ensure debug environment
+  ensure="${ENSURE_LOCAL_ADMIN:-$(read_env_var ENSURE_LOCAL_ADMIN)}"
+  debug="${DEBUG:-$(read_env_var DEBUG)}"
+  environment="${ENVIRONMENT:-$(read_env_var ENVIRONMENT)}"
+  ensure="$(echo "${ensure:-}" | tr '[:upper:]' '[:lower:]')"
+  debug="$(echo "${debug:-}" | tr '[:upper:]' '[:lower:]')"
+  environment="$(echo "${environment:-}" | tr '[:upper:]' '[:lower:]')"
+
+  local should_run=0
+  case "$ensure" in true|1|yes) should_run=1 ;; esac
+  case "$debug" in true|1|yes) should_run=1 ;; esac
+  case "$environment" in development|dev|local) should_run=1 ;; esac
+  if [ "$should_run" -ne 1 ]; then
+    log "Skipping local admin bootstrap (set ENSURE_LOCAL_ADMIN=True for local)."
+    return 0
+  fi
+
+  LOCAL_ADMIN_EMAIL="${LOCAL_ADMIN_EMAIL:-$(read_env_var LOCAL_ADMIN_EMAIL)}"
+  LOCAL_ADMIN_PASSWORD="${LOCAL_ADMIN_PASSWORD:-$(read_env_var LOCAL_ADMIN_PASSWORD)}"
+  LOCAL_ADMIN_NAME="${LOCAL_ADMIN_NAME:-$(read_env_var LOCAL_ADMIN_NAME)}"
+  LOCAL_ADMIN_EMAIL="${LOCAL_ADMIN_EMAIL:-admin@topteen.careers}"
+  LOCAL_ADMIN_PASSWORD="${LOCAL_ADMIN_PASSWORD:-Admin@12345}"
+  LOCAL_ADMIN_NAME="${LOCAL_ADMIN_NAME:-Local Admin}"
+
+  log "Ensuring local admin user (${LOCAL_ADMIN_EMAIL})..."
+  if run_compose $COMPOSE_FILES exec -T \
+      -e LOCAL_ADMIN_EMAIL="$LOCAL_ADMIN_EMAIL" \
+      -e LOCAL_ADMIN_PASSWORD="$LOCAL_ADMIN_PASSWORD" \
+      -e LOCAL_ADMIN_NAME="$LOCAL_ADMIN_NAME" \
+      -e ENSURE_LOCAL_ADMIN=True \
+      web python manage.py ensure_local_admin \
+      --email "$LOCAL_ADMIN_EMAIL" \
+      --password "$LOCAL_ADMIN_PASSWORD" \
+      --name "$LOCAL_ADMIN_NAME" \
+      --force; then
+    log "Local admin ready."
+  else
+    log "Local admin bootstrap failed. You can run: docker compose exec web python manage.py ensure_local_admin --force"
+  fi
+}
+
+health_check() {
+  # BotFilterMiddleware blocks default curl/wget UAs with 403; TopTeen* is allowlisted.
+  # Treat 2xx/3xx as healthy (app up). Log the status code so failures are diagnosable.
+  local url="$1" retries="$2" interval="$3" i=1 code
+  local ua="${DEPLOY_HEALTH_UA:-TopTeen-DeployHealth/1.0}"
+  while [ "$i" -le "$retries" ]; do
+    code="$(curl -sS -o /dev/null --max-time 10 -A "$ua" -w '%{http_code}' "$url" 2>/dev/null)" || code="000"
+    case "$code" in
+      2??|3??)
+        log "Health check OK ($url → HTTP $code)."
+        return 0
+        ;;
+    esac
+    log "  Health check $i/$retries failed (HTTP ${code:-000}), retry in ${interval}s..."
     sleep "$interval"
     i=$((i + 1))
   done
@@ -329,6 +431,8 @@ deploy_web() {
   sleep 5
   do_migrate
   do_collectstatic
+  do_ensure_local_admin
+  do_seed_demo_data
   log "Waiting ${HEALTH_STARTUP_DELAY}s, then health check (${HEALTH_RETRIES}x every ${HEALTH_INTERVAL}s)..."
   sleep "$HEALTH_STARTUP_DELAY"
   if health_check "$DEPLOY_HEALTH_URL" "$HEALTH_RETRIES" "$HEALTH_INTERVAL"; then
@@ -355,6 +459,8 @@ deploy() {
   sleep 5
   do_migrate
   do_collectstatic
+  do_ensure_local_admin
+  do_seed_demo_data
   log "Waiting ${HEALTH_STARTUP_DELAY}s, then health check (${HEALTH_RETRIES}x every ${HEALTH_INTERVAL}s)..."
   sleep "$HEALTH_STARTUP_DELAY"
   if health_check "$DEPLOY_HEALTH_URL" "$HEALTH_RETRIES" "$HEALTH_INTERVAL"; then

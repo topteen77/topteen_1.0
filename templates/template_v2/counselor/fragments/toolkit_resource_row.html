@@ -1,0 +1,19 @@
+<tr data-toolkit-row
+    data-toolkit-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} {{ resource.audience }} {{ resource.format_label }}">
+  <td class="toolkit-code">{{ resource.resource_code or "—" }}</td>
+  <td>
+    <div class="fw-semibold">{{ resource.title }}</div>
+    <div class="toolkit-note">PDF · {{ resource.file_size_label }}</div>
+  </td>
+  <td>{{ resource.purpose or "—" }}</td>
+  <td>{{ resource.audience or "—" }}</td>
+  <td>{{ resource.format_label or "PDF" }}</td>
+  <td class="text-nowrap">
+    <button type="button"
+            class="btn btn-sm btn-outline-primary"
+            data-toolkit-preview
+            data-toolkit-src="{{ url('counselor:toolkit_file', args=[resource.id]) }}?inline=1"
+            data-toolkit-title="{{ resource.title }}">Preview</button>
+    <a class="btn btn-sm btn-link" href="{{ url('counselor:toolkit_file', args=[resource.id]) }}">Download</a>
+  </td>
+</tr>

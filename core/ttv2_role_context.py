@@ -337,6 +337,18 @@ def _nav_for_role(
                     }
                 ],
             },
+            {
+                "title": "Resources",
+                "items": [
+                    {
+                        "label": "Counselor Toolkit",
+                        "dot": "#14b8a6",
+                        "icon": "bx bx-folder-open",
+                        "href": _safe_reverse("counselor:toolkit", args=[coun_id]) if coun_id else "#",
+                        "no_ajax": True,
+                    }
+                ],
+            },
         ]
 
     def _group_ql_href(page_url: str, hash_key: str) -> str:
