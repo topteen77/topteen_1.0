@@ -121,7 +121,7 @@ def counselor_toolkit(request, coun_id):
     success_url = request.build_absolute_uri(
         reverse("counselor:toolkit", args=[counselor.id])
     )
-    # Optional one-click apply via ?coupon=CODE
+    # Optional one-click apply via ?coupon=CODE (explicit apply, then celebrate).
     query_coupon = (request.GET.get("coupon") or "").strip()
     if query_coupon and (offer_purchase or not has_access):
         ok, _phase, _amt, _msg = validate_coupon(toolkit_settings, query_coupon)
@@ -130,14 +130,17 @@ def counselor_toolkit(request, coun_id):
         else:
             request.session.pop(SESSION_COUPON_KEY, None)
 
+    session_code = request.session.get(SESSION_COUPON_KEY)
+    # UI shows MRP until the counselor taps Apply (session coupon). Do not
+    # silently auto-apply on page view — that made Apply look like a no-op.
     offer = resolve_checkout(
         toolkit_settings,
-        applied_code=request.session.get(SESSION_COUPON_KEY),
+        applied_code=session_code,
+        auto_apply=False,
     )
-    # Persist auto-applied coupon so checkout stays consistent across reloads.
-    if offer.get("coupon_applied") and offer.get("applied_coupon"):
-        request.session[SESSION_COUPON_KEY] = offer["applied_coupon"]
-    elif not offer.get("coupon_applied"):
+    # Keep admin preference for checkout fallback even when UI waits for Apply.
+    offer["auto_apply"] = bool(toolkit_settings.auto_apply_coupon)
+    if not offer.get("coupon_applied"):
         request.session.pop(SESSION_COUPON_KEY, None)
 
     if offer_purchase:
@@ -166,6 +169,8 @@ def counselor_toolkit(request, coun_id):
         "razorpay_key": getattr(settings, "RAZORPAY_API_KEY", "") or "",
         "toolkit_url": success_url,
         "toolkit_coupon_apply_url": reverse("counselor:apply_toolkit_coupon"),
+        "toolkit_celebrate": request.GET.get("celebrate") == "1" and bool(offer.get("coupon_applied")),
+        "toolkit_open_pay": request.GET.get("pay") == "1" and bool(payment),
     }
     if offer_purchase or not has_access:
         context.update(_counselor_course_offer())

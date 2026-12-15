@@ -525,16 +525,72 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 13px; font-weight: 800; color: #312e81;
   }
-  .toolkit-confetti-layer {
-    position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2;
+  .toolkit-celebrate {
+    position: fixed; inset: 0; z-index: 10050;
+    display: grid; place-items: center;
+    padding: 1.25rem;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+  }
+  .toolkit-celebrate[hidden] { display: none !important; }
+  .toolkit-celebrate__card {
+    position: relative; z-index: 2;
+    width: min(420px, 100%);
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.35rem 1.25rem 1.2rem;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    animation: toolkit-celebrate-pop .35s ease-out;
+  }
+  @keyframes toolkit-celebrate-pop {
+    from { opacity: 0; transform: translateY(12px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .toolkit-celebrate__card i.toolkit-celebrate__check {
+    display: inline-grid; place-items: center;
+    width: 52px; height: 52px; border-radius: 999px;
+    background: rgba(15,118,110,.12); color: #0f766e;
+    font-size: 1.7rem; margin-bottom: .55rem;
+  }
+  .toolkit-celebrate__card h3 {
+    margin: 0 0 .35rem; font-size: 1.2rem; font-weight: 800; color: #142033;
+  }
+  .toolkit-celebrate__card p {
+    margin: 0 0 .85rem; font-size: 14px; color: #5b677a; line-height: 1.45;
+  }
+  .toolkit-celebrate__prices {
+    display: flex; justify-content: center; align-items: baseline; gap: .45rem;
+    margin-bottom: 1rem;
+  }
+  .toolkit-celebrate__prices strong {
+    font-size: 1.75rem; font-weight: 800; color: #5249DF;
+  }
+  .toolkit-celebrate__prices span {
+    font-size: 1rem; font-weight: 700; color: #8b95a5; text-decoration: line-through;
+  }
+  .toolkit-celebrate__code {
+    display: inline-flex; align-items: center; gap: .3rem;
+    margin-bottom: .9rem;
+    padding: .35rem .7rem;
+    border-radius: 999px;
+    background: rgba(82,73,223,.1);
+    color: #4338ca;
+    font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  }
+  .toolkit-celebrate__btn {
+    width: 100%; max-width: none;
+  }
+  .toolkit-celebrate__layer {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1;
   }
   .toolkit-confetti-piece {
-    position: absolute; top: -10px; width: 8px; height: 10px; border-radius: 2px;
-    opacity: 0; animation: toolkit-confetti-fall 1.35s ease-out forwards;
+    position: absolute; top: -12px; width: 9px; height: 12px; border-radius: 2px;
+    opacity: 0; animation: toolkit-confetti-fall 1.8s ease-out forwards;
   }
   @keyframes toolkit-confetti-fall {
-    0% { transform: translate3d(0,-8px,0) rotate(0deg); opacity: 1; }
-    100% { transform: translate3d(var(--tx, 0), 220px, 0) rotate(var(--rot, 240deg)); opacity: 0; }
+    0% { transform: translate3d(0,-12px,0) rotate(0deg); opacity: 1; }
+    100% { transform: translate3d(var(--tx, 0), 110vh, 0) rotate(var(--rot, 360deg)); opacity: 0; }
   }
   .toolkit-feature-grid {
     display: grid; grid-template-columns: 1fr; gap: .55rem;
@@ -651,14 +707,18 @@
       </p>
 
       {% set offer = toolkit_offer|default({}) %}
-      <div class="toolkit-confetti-layer" data-toolkit-confetti hidden aria-hidden="true"></div>
       <div class="toolkit-promo"
            data-toolkit-promo
            data-phase="{{ offer.phase|default('ended') }}"
            data-ends-at="{{ offer.ends_at_iso|default('') }}"
            data-coupon-applied="{{ '1' if offer.coupon_applied else '' }}"
            data-applied-coupon="{{ offer.applied_coupon or '' }}"
-           data-auto-apply="{{ '1' if offer.auto_apply else '' }}">
+           data-active-coupon="{{ offer.active_coupon or '' }}"
+           data-charge="{{ toolkit_price_fmt }}"
+           data-offer-price="{{ offer.offer_price_fmt|default('') }}"
+           data-mrp="{{ offer.mrp_fmt|default(toolkit_mrp_fmt) }}"
+           data-auto-apply="{{ '1' if offer.auto_apply else '' }}"
+           data-celebrate="{{ '1' if toolkit_celebrate else '' }}">
         <div class="toolkit-promo__head">
           {% if offer.phase == 'limited' %}
           <span class="toolkit-promo__tag"><i class="bx bx-time-five" aria-hidden="true"></i> Limited time</span>
@@ -693,12 +753,15 @@
         {% if offer.coupon_applied and offer.applied_coupon %}
         <div class="toolkit-coupon-chip" data-toolkit-coupon-chip>
           <i class="bx bx-purchase-tag" aria-hidden="true"></i>
-          Coupon <code>{{ offer.applied_coupon }}</code>
+          Coupon <code data-toolkit-coupon-code>{{ offer.applied_coupon }}</code> applied
         </div>
         {% elif offer.active_coupon %}
         <div class="toolkit-coupon-chip" data-toolkit-coupon-chip>
           <i class="bx bx-purchase-tag" aria-hidden="true"></i>
-          Coupon <code>{{ offer.active_coupon }}</code>
+          Use coupon <code data-toolkit-coupon-code>{{ offer.active_coupon }}</code>
+          {% if offer.offer_price_fmt and offer.offer_price_fmt != toolkit_mrp_fmt %}
+          for ₹{{ offer.offer_price_fmt }}
+          {% endif %}
         </div>
         {% endif %}
 
@@ -720,9 +783,11 @@
         <p class="toolkit-promo__msg{% if offer.coupon_message and not offer.coupon_applied %} is-error{% endif %}"
            data-toolkit-coupon-msg>
           {% if offer.coupon_applied %}
-            {{ offer.coupon_message or 'Coupon applied.' }} Pay ₹{{ toolkit_price_fmt }} at checkout.
+            {{ offer.coupon_message or 'Coupon applied.' }} Updated price: ₹{{ toolkit_price_fmt }}.
           {% elif offer.active_coupon %}
-            Enter <strong>{{ offer.active_coupon }}</strong> and tap Apply — or leave it filled and we will apply it for you at checkout.
+            Tap <strong>Apply</strong> to update the price
+            {% if offer.offer_price_fmt %}to ₹{{ offer.offer_price_fmt }}{% endif %}.
+            If you skip Apply, we still use this code at checkout.
           {% endif %}
         </p>
         {% elif offer.phase == 'full' %}
@@ -1119,7 +1184,8 @@
     if (!promo) return;
     var countdownEl = promo.querySelector('[data-toolkit-countdown]');
     var endsAt = promo.getAttribute('data-ends-at') || '';
-    var confettiLayer = document.querySelector('[data-toolkit-confetti]');
+    var celebrateRoot = document.querySelector('[data-toolkit-celebrate]');
+    var confettiLayer = celebrateRoot ? celebrateRoot.querySelector('[data-toolkit-confetti]') : null;
     function tick() {
       if (!countdownEl || !endsAt) return;
       var end = Date.parse(endsAt);
@@ -1140,44 +1206,77 @@
     tick();
     setInterval(tick, 1000);
 
-    function celebrateCoupon(force) {
+    function spawnConfetti() {
       if (!confettiLayer) return;
-      var code = (promo.getAttribute('data-applied-coupon') || '').toUpperCase();
-      if (!code && !force) return;
-      var key = 'toolkit_coupon_confetti_' + code;
-      try {
-        if (!force && sessionStorage.getItem(key) === '1') return;
-        sessionStorage.setItem(key, '1');
-      } catch (e) {}
-      var colors = ['#5249DF', '#0f766e', '#f59e0b', '#ec4899', '#38bdf8', '#22c55e'];
-      confettiLayer.hidden = false;
+      var colors = ['#5249DF', '#0f766e', '#f59e0b', '#ec4899', '#38bdf8', '#22c55e', '#ef4444', '#a855f7'];
       confettiLayer.innerHTML = '';
-      for (var i = 0; i < 42; i++) {
+      for (var i = 0; i < 90; i++) {
         var piece = document.createElement('span');
         piece.className = 'toolkit-confetti-piece';
         piece.style.left = (Math.random() * 100) + '%';
         piece.style.background = colors[i % colors.length];
-        piece.style.setProperty('--tx', ((Math.random() * 120) - 60) + 'px');
-        piece.style.setProperty('--rot', ((Math.random() * 520) - 260) + 'deg');
-        piece.style.animationDelay = (Math.random() * 0.35) + 's';
-        piece.style.width = (6 + Math.random() * 6) + 'px';
-        piece.style.height = (8 + Math.random() * 8) + 'px';
+        piece.style.setProperty('--tx', ((Math.random() * 160) - 80) + 'px');
+        piece.style.setProperty('--rot', ((Math.random() * 720) - 360) + 'deg');
+        piece.style.animationDelay = (Math.random() * 0.45) + 's';
+        piece.style.animationDuration = (1.4 + Math.random() * 1.1) + 's';
+        piece.style.width = (6 + Math.random() * 8) + 'px';
+        piece.style.height = (8 + Math.random() * 10) + 'px';
         confettiLayer.appendChild(piece);
       }
-      window.setTimeout(function () {
-        confettiLayer.innerHTML = '';
-        confettiLayer.hidden = true;
-      }, 1800);
     }
 
-    if (promo.getAttribute('data-coupon-applied') === '1') {
-      celebrateCoupon(false);
+    function showCelebrate(code, chargeFmt, mrpFmt) {
+      if (!celebrateRoot) return;
+      var codeEl = celebrateRoot.querySelector('[data-toolkit-celebrate-code]');
+      var chargeEl = celebrateRoot.querySelector('[data-toolkit-celebrate-charge]');
+      var mrpEl = celebrateRoot.querySelector('[data-toolkit-celebrate-mrp]');
+      if (codeEl) codeEl.textContent = code || '';
+      if (chargeEl) chargeEl.textContent = '₹' + (chargeFmt || '');
+      if (mrpEl) {
+        if (mrpFmt && mrpFmt !== chargeFmt) {
+          mrpEl.hidden = false;
+          mrpEl.textContent = '₹' + mrpFmt;
+        } else {
+          mrpEl.hidden = true;
+        }
+      }
+      celebrateRoot.hidden = false;
+      spawnConfetti();
+      try {
+        var clean = new URL(window.location.href);
+        clean.searchParams.delete('celebrate');
+        window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+      } catch (e) {}
+    }
+
+    function hideCelebrate() {
+      if (!celebrateRoot) return;
+      celebrateRoot.hidden = true;
+      if (confettiLayer) confettiLayer.innerHTML = '';
+    }
+
+    if (celebrateRoot) {
+      celebrateRoot.querySelectorAll('[data-toolkit-celebrate-close]').forEach(function (btn) {
+        btn.addEventListener('click', hideCelebrate);
+      });
+      celebrateRoot.addEventListener('click', function (e) {
+        if (e.target === celebrateRoot) hideCelebrate();
+      });
+    }
+
+    if (promo.getAttribute('data-celebrate') === '1' && promo.getAttribute('data-coupon-applied') === '1') {
+      showCelebrate(
+        promo.getAttribute('data-applied-coupon') || '',
+        promo.getAttribute('data-charge') || promo.getAttribute('data-offer-price') || "{{ toolkit_price_fmt }}",
+        promo.getAttribute('data-mrp') || "{{ toolkit_mrp_fmt }}"
+      );
     }
 
     var input = document.querySelector('[data-toolkit-coupon-input]');
     var applyBtn = document.querySelector('[data-toolkit-coupon-apply]');
     var msg = document.querySelector('[data-toolkit-coupon-msg]');
     var applyUrl = "{{ toolkit_coupon_apply_url|default('') }}";
+    window.__toolkitApplyCoupon = null;
     if (!input || !applyBtn || !applyUrl) return;
 
     function csrf() {
@@ -1187,11 +1286,19 @@
       return match ? decodeURIComponent(match[1]) : '';
     }
 
-    function applyCoupon() {
+    function applyCoupon(opts) {
+      opts = opts || {};
       var code = (input.value || '').trim().toUpperCase();
       input.value = code;
+      if (!code) {
+        if (msg) {
+          msg.classList.add('is-error');
+          msg.textContent = 'Enter a coupon code.';
+        }
+        return Promise.resolve(false);
+      }
       applyBtn.disabled = true;
-      fetch(applyUrl, {
+      return fetch(applyUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1207,45 +1314,60 @@
               msg.textContent = (res.data && res.data.error) || 'Could not apply coupon.';
             }
             applyBtn.disabled = false;
-            return;
+            return false;
           }
-          try {
-            sessionStorage.removeItem('toolkit_coupon_confetti_' + code);
-            sessionStorage.setItem('toolkit_coupon_confetti_force', code);
-          } catch (e) {}
-          // Reload so Razorpay order matches the discounted amount.
-          window.location.reload();
+          var offer = (res.data && res.data.offer) || {};
+          var next = new URL(window.location.href);
+          next.searchParams.set('celebrate', '1');
+          if (opts.openPay) next.searchParams.set('pay', '1');
+          // Reload so Buy Now / Razorpay amount matches the discounted price.
+          window.location.href = next.pathname + '?' + next.searchParams.toString() + next.hash;
+          return true;
         }).catch(function () {
           if (msg) {
             msg.classList.add('is-error');
             msg.textContent = 'Could not apply coupon. Try again.';
           }
           applyBtn.disabled = false;
+          return false;
         });
     }
 
-    try {
-      var forced = sessionStorage.getItem('toolkit_coupon_confetti_force');
-      if (forced) {
-        sessionStorage.removeItem('toolkit_coupon_confetti_force');
-        sessionStorage.removeItem('toolkit_coupon_confetti_' + forced);
-        celebrateCoupon(true);
-      }
-    } catch (e) {}
-
-    applyBtn.addEventListener('click', applyCoupon);
+    window.__toolkitApplyCoupon = applyCoupon;
+    applyBtn.addEventListener('click', function () { applyCoupon({}); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        applyCoupon();
+        applyCoupon({});
       }
     });
   })();
 })();
 </script>
+
 {% if not has_toolkit_access %}
 <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+<div class="toolkit-celebrate" data-toolkit-celebrate hidden>
+  <div class="toolkit-celebrate__layer" data-toolkit-confetti aria-hidden="true"></div>
+  <div class="toolkit-celebrate__card" role="dialog" aria-modal="true" aria-label="Coupon applied">
+    <i class="bx bx-check-circle toolkit-celebrate__check" aria-hidden="true"></i>
+    <h3>Coupon applied</h3>
+    <div class="toolkit-celebrate__code">
+      <i class="bx bx-purchase-tag" aria-hidden="true"></i>
+      <span data-toolkit-celebrate-code></span>
+    </div>
+    <p>Your toolkit price is updated.</p>
+    <div class="toolkit-celebrate__prices">
+      <strong data-toolkit-celebrate-charge></strong>
+      <span data-toolkit-celebrate-mrp></span>
+    </div>
+    <button type="button" class="toolkit-btn toolkit-btn--primary toolkit-celebrate__btn" data-toolkit-celebrate-close>
+      Continue to Buy Now
+    </button>
+  </div>
+</div>
 {% endif %}
+
 {% if offer_purchase and payment %}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
@@ -1291,7 +1413,32 @@
   };
   var checkout = new Razorpay(options);
   var btn = document.getElementById("toolkit-pay-btn");
-  if (btn) btn.addEventListener("click", function () { checkout.open(); });
+  var promo = document.querySelector('[data-toolkit-promo]');
+  var autoApply = promo && promo.getAttribute('data-auto-apply') === '1';
+  var alreadyApplied = promo && promo.getAttribute('data-coupon-applied') === '1';
+
+  function openCheckout() { checkout.open(); }
+
+  if (btn) {
+    btn.addEventListener("click", function () {
+      if (alreadyApplied || !autoApply || typeof window.__toolkitApplyCoupon !== 'function') {
+        openCheckout();
+        return;
+      }
+      var input = document.querySelector('[data-toolkit-coupon-input]');
+      var code = input ? (input.value || '').trim() : '';
+      if (!code) {
+        openCheckout();
+        return;
+      }
+      // Forgot Apply — apply active coupon, then reopen payment at offer price.
+      window.__toolkitApplyCoupon({ openPay: true });
+    });
+  }
+
+  {% if toolkit_open_pay %}
+  window.setTimeout(openCheckout, 450);
+  {% endif %}
 })();
 </script>
 {% endif %}

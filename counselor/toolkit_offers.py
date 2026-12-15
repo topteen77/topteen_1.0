@@ -11,7 +11,8 @@ PHASE_FULL = "full"
 PHASE_LAST_CHANCE = "last_chance"
 PHASE_ENDED = "ended"
 
-SESSION_COUPON_KEY = "counselor_toolkit_coupon"
+# v2: coupon is only stored after Apply (or checkout auto-apply), not on page view.
+SESSION_COUPON_KEY = "counselor_toolkit_coupon_v2"
 
 
 def _norm_code(code):
@@ -113,6 +114,8 @@ def resolve_checkout(settings, applied_code=None, auto_apply=None, now=None):
             applied = ""
             charge = mrp
     elif auto and active_code and phase in (PHASE_LIMITED, PHASE_LAST_CHANCE):
+        # Checkout-only fallback: discount without an explicit Apply click.
+        # Page UI should pass auto_apply=False so MRP stays until Apply.
         applied = active_code
         coupon_ok = True
         charge = offer_price

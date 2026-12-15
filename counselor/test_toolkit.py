@@ -186,11 +186,21 @@ class CounselorToolkitTests(TestCase):
         self.assertContains(locked, "toolkit free")
         self.assertContains(locked, "TOOLKIT50")
         self.assertContains(locked, "Limited time")
-        self.assertContains(locked, "₹1,000")
         self.assertContains(locked, "₹2,000")
-        self.assertContains(locked, "Coupon")
+        self.assertContains(locked, "Apply")
         self.assertNotContains(locked, "auto-applied")
         self.assertNotContains(locked, "Introduction to TopTeen")
+
+        applied = self.client.post(
+            reverse("counselor:apply_toolkit_coupon"),
+            data='{"coupon_code":"TOOLKIT50"}',
+            content_type="application/json",
+        )
+        self.assertEqual(applied.status_code, 200)
+        after = self.client.get(reverse("counselor:toolkit", args=[self.counselor.id]) + "?celebrate=1")
+        self.assertContains(after, "₹1,000")
+        self.assertContains(after, "₹2,000")
+        self.assertContains(after, "TOOLKIT50")
 
         resource = CounselorToolkitResource.objects.get(resource_code="CG-01")
         hidden = self.client.get(reverse("counselor:toolkit_file", args=[resource.id]))
