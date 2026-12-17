@@ -580,59 +580,6 @@
     </div>
   </section>
 
-  <!-- Payment info: first screen (above No Refund Policy) -->
-  <section class="mi-framework-section py-md-8 py-5">
-    <div class="container">
-      <div class="row justify-content-center">
-        <div class="col-lg-12">
-          <div class="payment-first-screen-card">
-            <div class="row g-0">
-              <div class="col-md-5 payment-card-left">
-                <img src="{{ static('images_new/counselor/businesswoman.png') }}" alt="Career Counseling Course" class="img-fluid" style=" object-fit: contain;">
-              </div>
-              <div class="col-md-7 payment-card-right">
-                <h2 class="payment-title">Career Counseling Course</h2>
-                <p class="payment-subtitle"><i class='bx bx-certification me-1'></i> Certification Program</p>
-                <span class="payment-tag">Advanced</span>
-                <p class="payment-validity">Career guidance • 1 year validity</p>
-               
-                <div class="price-row">
-                  <span class="price-current">{{ course_currency_symbol|default('₹') }} {{ course_price_charge_fmt|default('19,999') }}/-</span>
-                  {% if course_has_discount %}
-                  <span class="price-strike">{{ course_currency_symbol|default('₹') }} {{ course_price_actual_fmt }}/-</span>
-                  <span class="payment-badge">{{ course_discount_percent }}% OFF</span>
-                  {% endif %}
-                </div>
-                <p class="payment-onetime">One-time payment</p>
-                <ul class="payment-features">
-                  
-                                   <li>Access to career exploration resources</li>
-                  <li>Career roadmap: short-term goals + long-term direction</li>
-                  <li>Suitable course/college options based on interest & aptitude</li>
-                </ul>
-
-                <div class="payment-button-container payment-cta-row">
-                {% if counselor_course_enrolled and counselor_payment_cta_url %}
-                <a href="{{ counselor_payment_cta_url }}" class="btn btn-book-now text-decoration-none d-inline-flex align-items-center justify-content-center">
-                  {% if counselor_payment_cta_label == 'Resume' %}<i class='bx bx-play-circle me-2'></i>{% else %}<i class='bx bx-right-arrow-alt me-2'></i>{% endif %}{{ counselor_payment_cta_label }}
-                </a>
-                {% else %}
-                <button type="button" class="btn btn-book-now js-course-book-now" id="rzp-button-payment-card">
-                  <i class='bx bx-calendar-check me-2'></i> Book Now
-                </button>
-                {% endif %}
-                <a href="{{ curriculum_url|default(url('counselor:counselor_course_detail')) }}" class="btn-view-curriculum">
-                  <i class='bx bx-book-open me-2'></i> View Curriculum
-                </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- Exclusive bonus: complimentary toolkit (screen1 design) -->
   <section class="mi-framework-section py-5" id="complimentary-toolkit-offer">
     <div class="container">
@@ -731,26 +678,12 @@
             <span class="toolkit-plan__badge toolkit-plan__badge--standalone">Standalone Resource Access</span>
             <h3 class="toolkit-plan__name">TopTeen Counsellor’s Toolkit</h3>
             <p class="toolkit-plan__desc">Ready-to-use frameworks &amp; tools for practicing counsellors</p>
-            {% set _tk_offer = toolkit_offer|default({}) %}
             <div class="toolkit-plan__price-row">
-              {% if toolkit_is_discounted and toolkit_mrp_fmt and toolkit_price_fmt and toolkit_price_fmt != toolkit_mrp_fmt %}
-              <span class="toolkit-plan__price toolkit-plan__price--neutral">₹{{ toolkit_price_fmt }}/-</span>
-              <span class="toolkit-plan__strike">₹{{ toolkit_mrp_fmt }}/-</span>
-              {% if toolkit_savings_fmt %}
-              <span class="toolkit-plan__save">Save ₹{{ toolkit_savings_fmt }}</span>
-              {% endif %}
-              {% else %}
               <span class="toolkit-plan__price toolkit-plan__price--neutral">₹{{ toolkit_mrp_fmt or toolkit_price_fmt }}/-</span>
-              {% endif %}
+              <span class="toolkit-plan__period">/ year</span>
               <span class="toolkit-plan__free-tag">Free with Course</span>
             </div>
-            <p class="toolkit-plan__meta">One-time payment • Instant digital access • Regular resource updates</p>
-            {% if not toolkit_is_discounted and _tk_offer.active_coupon and toolkit_offer_price_fmt and toolkit_offer_price_fmt != toolkit_mrp_fmt %}
-            <p class="toolkit-plan__offer-note">
-              {{ toolkit_offer_headline|default('Limited-time offer') }} —
-              use coupon <strong>{{ _tk_offer.active_coupon }}</strong> for ₹{{ toolkit_offer_price_fmt }}
-            </p>
-            {% endif %}
+            <p class="toolkit-plan__meta">Instant digital access • Regular resource updates</p>
             <ul class="toolkit-plan__features">
               <li><i class="bx bxs-check-circle" aria-hidden="true"></i> Expert-designed counselling frameworks &amp; session plans</li>
               <li><i class="bx bxs-check-circle" aria-hidden="true"></i> Psychometric assessment guides &amp; interpretation keys</li>
@@ -760,7 +693,7 @@
           </div>
           <div>
             <a href="{{ toolkit_buy_url|default(url('counselor:toolkit_buy')) }}" class="toolkit-plan__btn toolkit-plan__btn--outline">
-              <i class="bx bxs-award" aria-hidden="true"></i>
+              <i class="bx bx-calendar-check" aria-hidden="true"></i>
               Book Now
             </a>
           </div>
