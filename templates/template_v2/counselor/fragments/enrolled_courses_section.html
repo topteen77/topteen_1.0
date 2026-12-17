@@ -130,8 +130,9 @@
 {% endif %}
 
 {% if not has_toolkit_access %}
-{% set _tk_index = toolkit_index|default({'sections': [], 'resource_count': 0}) %}
 {% set _tk_icons = ['bx-compass','bx-message-rounded-dots','bx-brain','bx-map-alt','bx-layer','bx-edit','bx-group','bx-trip','bx-book-bookmark'] %}
+{% set _tk_sections = (toolkit_index.sections if toolkit_index and toolkit_index.sections else []) %}
+{% set _tk_count = (toolkit_index.resource_count if toolkit_index and toolkit_index.resource_count else 162) %}
 <div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;">
   <div class="ttv2-enrolled-courses-head">
     <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(82,73,223,.12);color:#5249DF;">
@@ -140,8 +141,7 @@
     <div class="ttv2-enrolled-courses-head__text">
       <h2 class="ttv2-enrolled-courses-title">Counselor Toolkit</h2>
       <p class="ttv2-enrolled-courses-sub">
-        {% if _tk_index.resource_count %}{{ _tk_index.resource_count }}{% else %}162{% endif %}
-        ready-to-use PDFs for sessions — buy standalone, or unlock free with the course above.
+        {{ _tk_count }} ready-to-use PDFs for sessions — buy standalone, or unlock free with the course above.
       </p>
     </div>
   </div>
@@ -175,18 +175,22 @@
       </div>
     </article>
   </div>
+</div>
 
-  {% if _tk_index.sections %}
-  <div class="ttv2-toolkit-inside" style="margin-top:1rem;padding-top:.85rem;border-top:1px solid #e8ecf2;">
-    <div style="display:flex;align-items:center;gap:.4rem;font-size:14px;font-weight:800;color:#142033;margin-bottom:.35rem;">
-      <i class="bx bx-library" aria-hidden="true" style="color:#5249DF;font-size:1.1rem;"></i>
-      Inside the Counselor Toolkit
+<div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;" data-toolkit-inside="1">
+  <div class="ttv2-enrolled-courses-head">
+    <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(82,73,223,.12);color:#5249DF;">
+      <i class="bx bx-library"></i>
     </div>
-    <p style="margin:0 0 .75rem;font-size:12px;color:#5b677a;line-height:1.4;">
-      Preview the categories you unlock. PDF files open after toolkit purchase or course enrollment.
-    </p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.5rem;">
-      {% for section in _tk_index.sections %}
+    <div class="ttv2-enrolled-courses-head__text">
+      <h2 class="ttv2-enrolled-courses-title">Inside the Counselor Toolkit</h2>
+      <p class="ttv2-enrolled-courses-sub">Preview the categories you unlock. PDF files open after toolkit purchase or course enrollment.</p>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.5rem;margin-top:13px;">
+    {% if _tk_sections %}
+      {% for section in _tk_sections %}
       {% set ico = _tk_icons[(loop.index0 % 9)] %}
       <div style="display:flex;gap:.55rem;align-items:flex-start;padding:.65rem .7rem;border:1px solid #e8ecf2;border-radius:12px;background:#fafbff;">
         <i class="bx {{ ico }}" aria-hidden="true" style="color:#5249DF;font-size:1.15rem;margin-top:1px;"></i>
@@ -196,8 +200,27 @@
         </div>
       </div>
       {% endfor %}
-    </div>
+    {% else %}
+      {% for row in [
+        ('Getting Started – The Counsellor\'s Guide', 'bx-compass'),
+        ('Student Counselling & Session Resources', 'bx-message-rounded-dots'),
+        ('Psychometric Assessment & Report Interpretation', 'bx-brain'),
+        ('Career Exploration Resource Centre', 'bx-map-alt'),
+        ('Class-wise Career Guidance Framework', 'bx-layer'),
+        ('Worksheets & Activities', 'bx-edit'),
+        ('Parent & Stakeholder Engagement', 'bx-group'),
+        ('Pathway Planning Tools', 'bx-trip'),
+        ('Reference Library', 'bx-book-bookmark'),
+      ] %}
+      <div style="display:flex;gap:.55rem;align-items:flex-start;padding:.65rem .7rem;border:1px solid #e8ecf2;border-radius:12px;background:#fafbff;">
+        <i class="bx {{ row[1] }}" aria-hidden="true" style="color:#5249DF;font-size:1.15rem;margin-top:1px;"></i>
+        <div>
+          <strong style="display:block;font-size:13px;color:#142033;line-height:1.25;">{{ row[0] }}</strong>
+          <span style="font-size:12px;color:#5b677a;">Included in toolkit</span>
+        </div>
+      </div>
+      {% endfor %}
+    {% endif %}
   </div>
-  {% endif %}
 </div>
 {% endif %}
