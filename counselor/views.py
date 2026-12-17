@@ -2020,8 +2020,8 @@ def CounselorCoursepayment(request):
         else:
             counselor_course_video_embed_url = counselor_course_video_url
 
-    # Toolkit offer strip — same resolve_checkout display as toolkit buy page (screen2).
-    # auto_apply=False so MRP stays until coupon Apply (checkout still auto-applies).
+    # Toolkit pricing for all visitors: if a limited-time coupon is active in the
+    # current offer window, show offer price + strike MRP; otherwise MRP only.
     toolkit_offer = {}
     toolkit_mrp_fmt = ""
     toolkit_price_fmt = ""
@@ -2030,6 +2030,7 @@ def CounselorCoursepayment(request):
     toolkit_offer_phase = ""
     toolkit_offer_headline = ""
     toolkit_is_discounted = False
+    toolkit_has_limited_coupon = False
     toolkit_buy_url = reverse("counselor:toolkit_buy")
     try:
         from counselor.toolkit_offers import resolve_checkout
@@ -2040,15 +2041,27 @@ def CounselorCoursepayment(request):
             auto_apply=False,
         ) or {}
         toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or ""
-        # Display charge matches toolkit page: MRP until coupon applied.
-        toolkit_price_fmt = toolkit_offer.get("charge_fmt") or toolkit_mrp_fmt
         toolkit_offer_price_fmt = toolkit_offer.get("offer_price_fmt") or ""
         toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or ""
         toolkit_offer_phase = toolkit_offer.get("phase") or ""
         toolkit_offer_headline = toolkit_offer.get("headline") or ""
-        toolkit_is_discounted = bool(toolkit_offer.get("is_discounted"))
+        _mrp = int(toolkit_offer.get("mrp") or 0)
+        _offer = int(toolkit_offer.get("offer_price") or _mrp or 0)
+        _active_coupon = (toolkit_offer.get("active_coupon") or "").strip()
+        toolkit_has_limited_coupon = bool(
+            _active_coupon and _mrp and _offer and _offer < _mrp
+        )
+        if toolkit_has_limited_coupon:
+            # Apply limited coupon for display to every visitor.
+            toolkit_price_fmt = toolkit_offer_price_fmt or "{:,}".format(_offer)
+            toolkit_is_discounted = True
+            toolkit_savings_fmt = "{:,}".format(max(0, _mrp - _offer))
+        else:
+            toolkit_price_fmt = toolkit_mrp_fmt
+            toolkit_is_discounted = False
     except Exception:
         toolkit_offer = {}
+        toolkit_has_limited_coupon = False
 
     curriculum_url = reverse("counselor:counselor_course_detail")
 
@@ -2154,6 +2167,7 @@ def CounselorCoursepayment(request):
         'toolkit_offer_phase': toolkit_offer_phase,
         'toolkit_offer_headline': toolkit_offer_headline,
         'toolkit_is_discounted': toolkit_is_discounted,
+        'toolkit_has_limited_coupon': toolkit_has_limited_coupon,
         'toolkit_buy_url': toolkit_buy_url,
         'toolkit_index': toolkit_index,
         'curriculum_url': curriculum_url,

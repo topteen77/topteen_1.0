@@ -708,7 +708,12 @@
             <h3 class="toolkit-plan__name">TopTeen Counsellor’s Toolkit</h3>
             <p class="toolkit-plan__desc">Ready-to-use frameworks &amp; tools for practicing counsellors</p>
             <div class="toolkit-plan__price-row">
+              {% if toolkit_has_limited_coupon and toolkit_price_fmt and toolkit_mrp_fmt %}
+              <span class="toolkit-plan__price toolkit-plan__price--neutral">₹{{ toolkit_price_fmt }}/-</span>
+              <span class="toolkit-plan__strike">₹{{ toolkit_mrp_fmt }}/-</span>
+              {% else %}
               <span class="toolkit-plan__price toolkit-plan__price--neutral">₹{{ toolkit_mrp_fmt or toolkit_price_fmt }}/-</span>
+              {% endif %}
               <span class="toolkit-plan__period">/ year</span>
               <span class="toolkit-plan__free-tag">Free with Course</span>
             </div>
