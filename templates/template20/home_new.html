@@ -778,36 +778,309 @@ TopTeen helps students find their perfect career path with confidence. Join 10k+
 
 
 
-  <!-- Career Counselling -->
-  <section class="gateway  pb-md-10 pb-8">
+  <!-- Career Counselling + Free Toolkit promo -->
+  {% set _ccp = counselor_course_promo|default({}) %}
+  <section class="gateway pb-md-10 pb-8 home-cc-toolkit-section" aria-labelledby="home-cc-toolkit-title">
+    <style>
+      .home-cc-toolkit {
+        --cc-amber: #FBBF24;
+        --cc-amber-btn: #F59E0B;
+        --cc-amber-btn-hover: #D97706;
+        --cc-sky: #38BDF8;
+        --cc-cream: #FEF3C7;
+        position: relative;
+        overflow: hidden;
+        border-radius: 1.5rem;
+        color: #fff;
+        border: 1px solid rgba(129, 140, 248, 0.22);
+        background: linear-gradient(135deg, #191359 0%, #27208A 55%, #2E2698 100%);
+        box-shadow: 0 20px 45px rgba(25, 19, 89, 0.35);
+      }
+      .home-cc-toolkit__glow {
+        pointer-events: none;
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(48px);
+        z-index: 0;
+      }
+      .home-cc-toolkit__glow--tl {
+        top: -7rem; left: -6rem; width: 18rem; height: 18rem;
+        background: rgba(129, 140, 248, 0.18);
+      }
+      .home-cc-toolkit__glow--br {
+        bottom: -7rem; right: -6rem; width: 20rem; height: 20rem;
+        background: rgba(56, 189, 248, 0.16);
+      }
+      .home-cc-toolkit__head {
+        position: relative; z-index: 1;
+        display: flex; flex-wrap: wrap;
+        align-items: center; justify-content: space-between;
+        gap: 1rem 1.25rem;
+        padding: 1.75rem 1.5rem 1.25rem;
+        border-bottom: 1px solid rgba(255,255,255,.15);
+      }
+      @media (min-width: 576px) {
+        .home-cc-toolkit__head { padding: 2rem 2.25rem 1.4rem; }
+      }
+      .home-cc-toolkit__eyebrow {
+        display: inline-flex; align-items: center; gap: .4rem;
+        font-size: 12px; font-weight: 700; letter-spacing: .06em;
+        text-transform: uppercase; color: #7dd3fc; margin-bottom: .35rem;
+      }
+      .home-cc-toolkit__eyebrow i { font-size: 1rem; }
+      .home-cc-toolkit__title {
+        margin: 0;
+        font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+        font-weight: 800; line-height: 1.25; letter-spacing: -.02em;
+        color: #fff;
+      }
+      .home-cc-toolkit__title span { color: var(--cc-amber); }
+      .home-cc-toolkit__badge {
+        display: inline-flex; align-items: center; gap: .45rem;
+        padding: .5rem 1rem; border-radius: 999px;
+        background: rgba(255,255,255,.1);
+        border: 1px solid rgba(255,255,255,.15);
+        color: #e0e7ff; font-size: 13px; font-weight: 600;
+      }
+      .home-cc-toolkit__badge i { color: var(--cc-amber); font-size: 1.1rem; }
+      .home-cc-toolkit__grid {
+        position: relative; z-index: 1;
+        display: grid; grid-template-columns: 1fr;
+      }
+      @media (min-width: 992px) {
+        .home-cc-toolkit__grid { grid-template-columns: 1fr 1fr; }
+        .home-cc-toolkit__col--toolkit {
+          border-left: 1px solid rgba(255,255,255,.15);
+          background: rgba(255,255,255,.03);
+        }
+      }
+      @media (max-width: 991.98px) {
+        .home-cc-toolkit__col--toolkit {
+          border-top: 1px solid rgba(255,255,255,.15);
+          background: rgba(255,255,255,.03);
+        }
+      }
+      .home-cc-toolkit__col {
+        padding: 1.4rem 1.5rem 1.5rem;
+        display: flex; flex-direction: column; gap: .9rem;
+      }
+      @media (min-width: 576px) {
+        .home-cc-toolkit__col { padding: 1.75rem 2.25rem 1.85rem; }
+      }
+      .home-cc-toolkit__col-top {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+      }
+      .home-cc-toolkit__pill {
+        display: inline-flex; align-items: center; gap: .35rem;
+        border-radius: 999px; padding: .3rem .75rem;
+        font-size: 12px; font-weight: 800; margin-bottom: .85rem;
+      }
+      .home-cc-toolkit__pill--course {
+        background: var(--cc-cream); color: #0f172a;
+      }
+      .home-cc-toolkit__pill--course i { color: #D97706; }
+      .home-cc-toolkit__pill--toolkit {
+        background: rgba(56, 189, 248, 0.2);
+        border: 1px solid rgba(125, 211, 252, 0.3);
+        color: #bae6fd;
+      }
+      .home-cc-toolkit__pill--toolkit i { color: #7dd3fc; }
+      .home-cc-toolkit__col h4 {
+        margin: 0;
+        font-size: clamp(1.15rem, 2vw, 1.45rem);
+        font-weight: 800; line-height: 1.25; letter-spacing: -.02em;
+        color: #fff;
+      }
+      .home-cc-toolkit__col--course h4 span { color: var(--cc-amber); }
+      .home-cc-toolkit__col--toolkit h4 span { color: var(--cc-sky); }
+      .home-cc-toolkit__col p {
+        margin: 0;
+        font-size: 14px; line-height: 1.6;
+        color: rgba(224, 231, 255, 0.9);
+      }
+      .home-cc-toolkit__list {
+        list-style: none; padding: 0; margin: 0;
+        display: grid; gap: .55rem;
+      }
+      .home-cc-toolkit__list li {
+        display: flex; align-items: flex-start; gap: .5rem;
+        font-size: 14px; color: #e0e7ff; line-height: 1.4;
+      }
+      .home-cc-toolkit__list li i {
+        flex: 0 0 auto; margin-top: 1px; font-size: 1.1rem;
+      }
+      .home-cc-toolkit__col--course .home-cc-toolkit__list i { color: var(--cc-amber); }
+      .home-cc-toolkit__col--toolkit .home-cc-toolkit__list i { color: var(--cc-sky); }
+      .home-cc-toolkit__art {
+        width: 8rem; height: 6rem; flex: 0 0 auto;
+        display: none;
+      }
+      @media (min-width: 576px) {
+        .home-cc-toolkit__art { display: block; }
+      }
+      .home-cc-toolkit__art img {
+        width: 100%; height: 100%;
+        object-fit: contain; object-position: center top;
+      }
+      .home-cc-toolkit__foot {
+        position: relative; z-index: 1;
+        display: flex; flex-wrap: wrap;
+        align-items: center; justify-content: space-between;
+        gap: 1rem;
+        padding: 1.1rem 1.5rem;
+        background: rgba(0,0,0,.2);
+        border-top: 1px solid rgba(255,255,255,.15);
+      }
+      @media (min-width: 576px) {
+        .home-cc-toolkit__foot { padding: 1.15rem 2.25rem; }
+      }
+      .home-cc-toolkit__price {
+        display: flex; flex-wrap: wrap;
+        align-items: center; justify-content: center;
+        gap: .45rem .7rem;
+      }
+      @media (min-width: 576px) {
+        .home-cc-toolkit__price { justify-content: flex-start; }
+      }
+      .home-cc-toolkit__price-now {
+        font-size: clamp(1.25rem, 2.2vw, 1.35rem);
+        font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+      }
+      .home-cc-toolkit__price-was {
+        font-size: 14px; color: #c7d2fe; text-decoration: line-through;
+        font-variant-numeric: tabular-nums;
+      }
+      .home-cc-toolkit__off {
+        display: inline-flex; align-items: center;
+        padding: .15rem .6rem; border-radius: 999px;
+        background: var(--cc-cream); color: #0f172a;
+        font-size: 12px; font-weight: 800;
+      }
+      .home-cc-toolkit__price-note {
+        font-size: 13px; color: #e0e7ff; font-weight: 500;
+      }
+      .home-cc-toolkit__cta {
+        display: inline-flex; align-items: center; justify-content: center;
+        gap: .4rem; width: 100%;
+        background: var(--cc-amber-btn) !important;
+        color: #0f172a !important;
+        border: none; border-radius: 12px;
+        padding: .85rem 1.75rem;
+        font-weight: 800; font-size: 15px;
+        text-decoration: none !important;
+        box-shadow: 0 10px 24px rgba(245, 158, 11, 0.28);
+        transition: background .15s ease;
+      }
+      @media (min-width: 576px) {
+        .home-cc-toolkit__cta { width: auto; flex: 0 0 auto; }
+      }
+      .home-cc-toolkit__cta:hover {
+        background: var(--cc-amber-btn-hover) !important;
+        color: #0f172a !important;
+      }
+      .home-cc-toolkit__cta i { font-size: 1.25rem; }
+    </style>
     <div class="container">
-      <div class="cta-purple px-5 py-md-10 py-5   ">
-        <div class="row">
-          <div class="col-md-5 d-flex justify-content-center align-items-center">
-            <div class="cta-image">
-              <img class="img-fluid" src="{{ static('images_new/careers/career-counselling-img.svg') }}" alt="Career Counseling" />
+      <div class="home-cc-toolkit">
+        <div class="home-cc-toolkit__glow home-cc-toolkit__glow--tl" aria-hidden="true"></div>
+        <div class="home-cc-toolkit__glow home-cc-toolkit__glow--br" aria-hidden="true"></div>
+
+        <div class="home-cc-toolkit__head">
+          <div>
+            <div class="home-cc-toolkit__eyebrow">
+              <i class="bx bxs-graduation" aria-hidden="true"></i>
+              Career Guidance Solutions
             </div>
+            <h2 id="home-cc-toolkit-title" class="home-cc-toolkit__title">
+              Empower Counsellors. <span>Shape Better Futures.</span>
+            </h2>
           </div>
-          <div class="col-md-6 offset-md-1 d-flex justify-content-center align-items-start flex-column mt-md-0 mt-5">
-            <span class="highlighter text-gray fw-400 ">
-              <img class="position-relative top--10" src="{{ static('images_new/icons/expert-counsellor-icon.svg') }}" alt="iocn" /> Professional Excellence Program 
-            </span>
-            <h3 class="title-two mt-3 fs-38 fw-700 my-4 text-white fs-sm-28">Advanced<span class="text-yellow"> Career
-                Counseling </span> Course</h3>
+          <span class="home-cc-toolkit__badge">
+            <i class="bx bxs-badge-check" aria-hidden="true"></i>
+            Free Counsellor’s Toolkit Included with Course
+          </span>
+        </div>
 
-            <p class="text-white">Elevate your counselling practice with comprehensive training designed for career guidance professionals. Master proven methodologies, develop advanced assessment techniques, and acquire the specialized skills needed to help clients achieve career clarity and professional success. Transform your ability to guide others from uncertainty to confident career direction through evidence-based counselling approaches.</p>
-            <div class="com-btn mt-2">
-              <a href="{{ url('counselor:CounselorCoursepayment') }}" class="btn custom-button blue-button me-3">Enrol
-                Now</a>
-
+        <div class="home-cc-toolkit__grid">
+          <article class="home-cc-toolkit__col home-cc-toolkit__col--course">
+            <div class="home-cc-toolkit__col-top">
+              <div>
+                <span class="home-cc-toolkit__pill home-cc-toolkit__pill--course">
+                  <i class="bx bxs-graduation" aria-hidden="true"></i>
+                  60-Hour Certification
+                </span>
+                <h4>Advanced <span>Career Counseling</span> Course</h4>
+              </div>
+              <div class="home-cc-toolkit__art">
+                <img src="{{ static('images_new/counselor/ccs-image.png') }}"
+                     alt="Career counsellor and client in a mentoring session">
+              </div>
             </div>
-          </div>
+            <p>
+              Master proven counselling methodologies, psychometric assessment techniques, and real-world client guidance.
+            </p>
+            <ul class="home-cc-toolkit__list">
+              <li>
+                <i class="bx bxs-check-circle" aria-hidden="true"></i>
+                <span>60-hour expert-designed certification curriculum</span>
+              </li>
+              <li>
+                <i class="bx bxs-check-circle" aria-hidden="true"></i>
+                <span>Globally recognized credential (Navitas, APCDA, IAAP, NCDA)</span>
+              </li>
+            </ul>
+          </article>
 
+          <article class="home-cc-toolkit__col home-cc-toolkit__col--toolkit">
+            <div class="home-cc-toolkit__col-top">
+              <div>
+                <span class="home-cc-toolkit__pill home-cc-toolkit__pill--toolkit">
+                  <i class="bx bxs-shield-plus" aria-hidden="true"></i>
+                  Included Free Bonus
+                </span>
+                <h4>TopTeen <span>Counsellor’s Toolkit</span></h4>
+              </div>
+              <div class="home-cc-toolkit__art">
+                <img src="{{ static('images_new/counselor/toolkit-img.png') }}"
+                     alt="Counselling checklist clipboard, books, and toolkit">
+              </div>
+            </div>
+            <p>
+              Go beyond learning—equip your school or private practice with ready-to-use frameworks, guides, and worksheets.
+            </p>
+            <ul class="home-cc-toolkit__list">
+              <li>
+                <i class="bx bxs-check-circle" aria-hidden="true"></i>
+                <span>Psychometric assessment guides &amp; counselling frameworks</span>
+              </li>
+              <li>
+                <i class="bx bxs-check-circle" aria-hidden="true"></i>
+                <span>Practical client worksheets &amp; career exploration decks</span>
+              </li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="home-cc-toolkit__foot">
+          <div class="home-cc-toolkit__price">
+            <span class="home-cc-toolkit__price-now">₹ {{ _ccp.charge_fmt|default('9,999') }}/-</span>
+            {% if _ccp.has_discount %}
+            <span class="home-cc-toolkit__price-was">₹ {{ _ccp.mrp_fmt|default('19,998') }}/-</span>
+            {% if _ccp.discount_percent %}
+            <span class="home-cc-toolkit__off">{{ _ccp.discount_percent }}% OFF</span>
+            {% endif %}
+            {% endif %}
+            <span class="home-cc-toolkit__price-note">• Course + Free Counsellor’s Toolkit</span>
+          </div>
+          <a href="{{ url('counselor:CounselorCoursepayment') }}" class="home-cc-toolkit__cta">
+            <span>Enrol Now &amp; Unlock Free Toolkit</span>
+            <i class="bx bx-chevron-right" aria-hidden="true"></i>
+          </a>
         </div>
       </div>
     </div>
   </section>
-  <!-- Career Counselling -->
+  <!-- Career Counselling + Free Toolkit promo -->
 
 
   <!-- Success Stories-->

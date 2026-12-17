@@ -2047,22 +2047,8 @@ def CounselorCoursepayment(request):
         toolkit_offer_phase = toolkit_offer.get("phase") or toolkit_offer_phase
         toolkit_offer_headline = toolkit_offer.get("headline") or toolkit_offer_headline
         toolkit_is_discounted = bool(toolkit_offer.get("is_discounted"))
-        if request.user.is_authenticated:
-            _tk_coun = (
-                _CounselorModel.objects.filter(coun_user=request.user)
-                .order_by("id")
-                .first()
-            )
-            if _tk_coun:
-                toolkit_buy_url = reverse("counselor:toolkit", args=[_tk_coun.id])
-        if not toolkit_buy_url:
-            from urllib.parse import quote
-
-            toolkit_buy_url = (
-                reverse("users:login")
-                + "?next="
-                + quote(reverse("counselor:CounselorCoursepayment") + "#complimentary-toolkit-offer")
-            )
+        # Always go through buy entry: login → toolkit page with Razorpay open.
+        toolkit_buy_url = reverse("counselor:toolkit_buy")
     except Exception:
         toolkit_offer = {}
 

@@ -86,14 +86,19 @@
   }
   .tk-chapter {
     border: 1px solid #e6e8f0;
+    border-bottom: 2px solid #d7dde8;
     border-radius: 12px;
     background: #fff;
-    margin-bottom: .55rem;
+    margin-bottom: .7rem;
     overflow: hidden;
   }
   .tk-chapter.is-active {
     border-color: #5249DF;
+    border-bottom-color: #5249DF;
     box-shadow: 0 0 0 1px rgba(82,73,223,.18);
+  }
+  .tk-chapter + .tk-chapter {
+    border-top: 0;
   }
   .tk-chapter__head {
     display: flex;
@@ -124,7 +129,7 @@
   .tk-chapter.is-open .tk-chapter__body { display: block; }
   .tk-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: .45rem;
     padding: .55rem .55rem;
@@ -132,6 +137,10 @@
     cursor: pointer;
     position: relative;
     border: 1px solid transparent;
+    border-bottom: 1px solid #eef1f6;
+  }
+  .tk-item:last-child {
+    border-bottom-color: transparent;
   }
   .tk-item:hover { background: #f5f6ff; }
   .tk-item.is-active {
@@ -172,24 +181,21 @@
     background: #fff;
     border: 1px solid #e6e8f0;
     border-radius: 16px;
-    padding: 1rem 1.1rem 1.15rem;
+    padding: .7rem .85rem .85rem;
     box-shadow: 0 1px 2px rgba(15,23,42,.04);
   }
   .tk-learn__header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: .85rem;
-    margin-bottom: .85rem;
+    gap: .75rem;
+    margin-bottom: .55rem;
   }
   .tk-learn__header-text { min-width: 0; flex: 1 1 auto; }
   .tk-learn__title {
-    margin: 0 0 .35rem;
-    font-size: 1.25rem; font-weight: 800; color: #142033; letter-spacing: -.02em;
-  }
-  .tk-learn__desc {
     margin: 0;
-    font-size: 13px; color: #5b677a; line-height: 1.5;
+    font-size: 1.15rem; font-weight: 800; color: #142033; letter-spacing: -.02em;
+    line-height: 1.25;
   }
   .tk-learn__actions {
     display: flex;
@@ -199,32 +205,21 @@
     justify-content: flex-end;
     flex: 0 0 auto;
   }
-  .tk-learn__tabs {
-    display: flex; gap: .15rem;
-    border-bottom: 1px solid #e8ecf2;
-    margin-bottom: .85rem;
-  }
-  .tk-learn__tab {
-    border: 0; background: transparent;
-    padding: .55rem .85rem;
-    font-size: 13px; font-weight: 750; color: #64748b;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-  }
-  .tk-learn__tab.is-active { color: #5249DF; border-bottom-color: #5249DF; }
   .tk-learn__frame-wrap {
     border: 1px solid #e6e8f0;
     border-radius: 12px;
-    overflow: hidden;
+    overflow: auto;
     background: #f8fafc;
     min-height: 520px;
     flex: 1 1 auto;
+    -webkit-overflow-scrolling: touch;
   }
   .tk-learn__frame {
     width: 100%;
     height: min(70vh, 720px);
     border: 0;
     background: #fff;
+    display: block;
   }
   .tk-learn__empty {
     display: grid; place-items: center;
@@ -257,7 +252,7 @@
   .tk-learn__btn--finish:hover { background: #0d5f59 !important; color: #fff !important; }
   .tk-learn__meta-code {
     font-size: 12px; font-weight: 800; color: #5249DF;
-    margin-bottom: .2rem;
+    margin-bottom: .1rem;
   }
   @media (max-width: 720px) {
     .tk-learn__header { flex-direction: column; align-items: stretch; }
@@ -322,7 +317,6 @@
                 <span class="tk-item__bullet" aria-hidden="true"></span>
                 <div>
                   <span class="tk-item__title">{{ resource.title }}</span>
-                  <span class="tk-item__sub">{{ resource.resource_code or unit.base_code }} · Reading</span>
                 </div>
               </div>
               <span class="tk-item__tag tk-item__tag--reading">Reading</span>
@@ -343,7 +337,6 @@
                 <span class="tk-item__bullet" aria-hidden="true"></span>
                 <div>
                   <span class="tk-item__title">Exercise: {{ resource.title }}</span>
-                  <span class="tk-item__sub">{{ resource.resource_code or unit.base_code }} · Exercise</span>
                 </div>
               </div>
               <span class="tk-item__tag tk-item__tag--exercise">Exercise</span>
@@ -364,7 +357,6 @@
                 <span class="tk-item__bullet" aria-hidden="true"></span>
                 <div>
                   <span class="tk-item__title">{{ resource.title }}</span>
-                  <span class="tk-item__sub">{{ resource.resource_code or unit.base_code }}</span>
                 </div>
               </div>
               <span class="tk-item__tag tk-item__tag--reading">PDF</span>
@@ -382,7 +374,6 @@
       <div class="tk-learn__header-text">
         <div class="tk-learn__meta-code" data-learn-code>—</div>
         <h1 class="tk-learn__title" data-learn-title>Select a reading or exercise</h1>
-        <p class="tk-learn__desc" data-learn-desc>Choose a chapter item from the sidebar to preview the PDF here.</p>
       </div>
       <div class="tk-learn__actions" aria-label="Toolkit actions">
         <button type="button" class="tk-learn__btn" data-learn-prev disabled>
@@ -395,10 +386,6 @@
           <i class="bx bx-download" aria-hidden="true"></i> Download
         </a>
       </div>
-    </div>
-
-    <div class="tk-learn__tabs" role="tablist" aria-label="Content type">
-      <button type="button" class="tk-learn__tab is-active" role="tab" aria-selected="true">PDF</button>
     </div>
 
     <div class="tk-learn__frame-wrap">
@@ -423,7 +410,6 @@
   var items = Array.prototype.slice.call(root.querySelectorAll('[data-toolkit-item]'));
   var filter = root.querySelector('#toolkit-learn-filter');
   var titleEl = root.querySelector('[data-learn-title]');
-  var descEl = root.querySelector('[data-learn-desc]');
   var codeEl = root.querySelector('[data-learn-code]');
   var frame = root.querySelector('[data-learn-frame]');
   var empty = root.querySelector('[data-learn-empty]');
@@ -493,7 +479,6 @@
     if (!item) {
       activeIndex = -1;
       if (titleEl) titleEl.textContent = 'Select a reading or exercise';
-      if (descEl) descEl.textContent = 'Choose a chapter item from the sidebar to preview the PDF here.';
       if (codeEl) codeEl.textContent = '—';
       if (frame) { frame.hidden = true; frame.removeAttribute('src'); }
       if (empty) empty.hidden = false;
@@ -510,14 +495,10 @@
     }
     activeIndex = items.indexOf(item);
     var title = item.getAttribute('data-item-title') || 'Toolkit PDF';
-    var desc = item.getAttribute('data-item-desc') || '';
     var code = item.getAttribute('data-item-code') || '';
     var preview = item.getAttribute('data-preview-url') || '';
     var download = item.getAttribute('data-download-url') || '';
     if (titleEl) titleEl.textContent = title;
-    if (descEl) descEl.textContent = desc || (item.getAttribute('data-item-kind') === 'exercise'
-      ? 'Exercise / questionnaire PDF for this chapter.'
-      : 'Reading content PDF for counselors.');
     if (codeEl) codeEl.textContent = code || '—';
     if (empty) empty.hidden = true;
     if (frame) {

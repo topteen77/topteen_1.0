@@ -6,7 +6,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -80,6 +80,25 @@ def _safe_pdf_name(resource):
         name = f"{name}.pdf"
     ascii_name = name.encode("ascii", "ignore").decode() or "toolkit.pdf"
     return name, ascii_name
+
+
+@never_cache
+@login_required(login_url=reverse_lazy("users:login"))
+def toolkit_buy_start(request):
+    """
+    Standalone toolkit Book Now entry:
+    login → counselor toolkit page with checkout opened (?pay=1).
+    """
+    counselor = (
+        Counselor.objects.filter(coun_user=request.user).order_by("id").first()
+    )
+    if not counselor:
+        return redirect(reverse("counselor:CounselorCoursepayment") + "#pricing")
+    has_access, _via = toolkit_access_for_user(request.user)
+    dest = reverse("counselor:toolkit", args=[counselor.id])
+    if not has_access:
+        dest = f"{dest}?pay=1"
+    return redirect(dest)
 
 
 @never_cache
