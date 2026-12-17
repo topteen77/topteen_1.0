@@ -2020,35 +2020,33 @@ def CounselorCoursepayment(request):
         else:
             counselor_course_video_embed_url = counselor_course_video_url
 
-    # Toolkit offer strip (complimentary with course + standalone limited-time buy)
+    # Toolkit offer strip — same resolve_checkout display as toolkit buy page (screen2).
+    # auto_apply=False so MRP stays until coupon Apply (checkout still auto-applies).
     toolkit_offer = {}
-    toolkit_mrp_fmt = "2,000"
-    toolkit_price_fmt = "1,000"
-    toolkit_savings_fmt = "1,000"
-    toolkit_offer_phase = "limited"
-    toolkit_offer_headline = "Limited-time offer"
-    toolkit_is_discounted = True
-    toolkit_buy_url = ""
+    toolkit_mrp_fmt = ""
+    toolkit_price_fmt = ""
+    toolkit_savings_fmt = ""
+    toolkit_offer_price_fmt = ""
+    toolkit_offer_phase = ""
+    toolkit_offer_headline = ""
+    toolkit_is_discounted = False
+    toolkit_buy_url = reverse("counselor:toolkit_buy")
     try:
         from counselor.toolkit_offers import resolve_checkout
-        from counselor.models import CounselorToolkitSettings, Counselor as _CounselorModel
+        from counselor.models import CounselorToolkitSettings
 
         toolkit_offer = resolve_checkout(
             CounselorToolkitSettings.load(),
-            auto_apply=True,
+            auto_apply=False,
         ) or {}
-        toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or toolkit_mrp_fmt
-        toolkit_price_fmt = (
-            toolkit_offer.get("charge_fmt")
-            or toolkit_offer.get("offer_price_fmt")
-            or toolkit_price_fmt
-        )
-        toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or toolkit_savings_fmt
-        toolkit_offer_phase = toolkit_offer.get("phase") or toolkit_offer_phase
-        toolkit_offer_headline = toolkit_offer.get("headline") or toolkit_offer_headline
+        toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or ""
+        # Display charge matches toolkit page: MRP until coupon applied.
+        toolkit_price_fmt = toolkit_offer.get("charge_fmt") or toolkit_mrp_fmt
+        toolkit_offer_price_fmt = toolkit_offer.get("offer_price_fmt") or ""
+        toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or ""
+        toolkit_offer_phase = toolkit_offer.get("phase") or ""
+        toolkit_offer_headline = toolkit_offer.get("headline") or ""
         toolkit_is_discounted = bool(toolkit_offer.get("is_discounted"))
-        # Always go through buy entry: login → toolkit page with Razorpay open.
-        toolkit_buy_url = reverse("counselor:toolkit_buy")
     except Exception:
         toolkit_offer = {}
 
@@ -2151,6 +2149,7 @@ def CounselorCoursepayment(request):
         'toolkit_offer': toolkit_offer,
         'toolkit_mrp_fmt': toolkit_mrp_fmt,
         'toolkit_price_fmt': toolkit_price_fmt,
+        'toolkit_offer_price_fmt': toolkit_offer_price_fmt,
         'toolkit_savings_fmt': toolkit_savings_fmt,
         'toolkit_offer_phase': toolkit_offer_phase,
         'toolkit_offer_headline': toolkit_offer_headline,

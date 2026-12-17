@@ -316,6 +316,15 @@
     font-size: 12px;
     font-weight: 800;
   }
+  .toolkit-plan__save {
+    display: inline-flex;
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    background: rgba(15, 118, 110, 0.12);
+    color: #0f766e;
+    font-size: 12px;
+    font-weight: 800;
+  }
   .toolkit-plan__free-tag {
     display: inline-flex;
     padding: .2rem .55rem;
@@ -324,6 +333,12 @@
     color: #1B1B22;
     font-size: 12px;
     font-weight: 800;
+  }
+  .toolkit-plan__offer-note {
+    margin: .45rem 0 0;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: #0369A1;
   }
   .toolkit-plan__meta {
     margin: .4rem 0 0;
@@ -716,12 +731,26 @@
             <span class="toolkit-plan__badge toolkit-plan__badge--standalone">Standalone Resource Access</span>
             <h3 class="toolkit-plan__name">TopTeen Counsellor’s Toolkit</h3>
             <p class="toolkit-plan__desc">Ready-to-use frameworks &amp; tools for practicing counsellors</p>
+            {% set _tk_offer = toolkit_offer|default({}) %}
             <div class="toolkit-plan__price-row">
-              <span class="toolkit-plan__price toolkit-plan__price--neutral">₹ {{ toolkit_price_fmt|default('2,999') }}/-</span>
-              <span class="toolkit-plan__period">/ year</span>
+              {% if toolkit_is_discounted and toolkit_mrp_fmt and toolkit_price_fmt and toolkit_price_fmt != toolkit_mrp_fmt %}
+              <span class="toolkit-plan__price toolkit-plan__price--neutral">₹{{ toolkit_price_fmt }}/-</span>
+              <span class="toolkit-plan__strike">₹{{ toolkit_mrp_fmt }}/-</span>
+              {% if toolkit_savings_fmt %}
+              <span class="toolkit-plan__save">Save ₹{{ toolkit_savings_fmt }}</span>
+              {% endif %}
+              {% else %}
+              <span class="toolkit-plan__price toolkit-plan__price--neutral">₹{{ toolkit_mrp_fmt or toolkit_price_fmt }}/-</span>
+              {% endif %}
               <span class="toolkit-plan__free-tag">Free with Course</span>
             </div>
-            <p class="toolkit-plan__meta">Instant digital access • Regular resource updates</p>
+            <p class="toolkit-plan__meta">One-time payment • Instant digital access • Regular resource updates</p>
+            {% if not toolkit_is_discounted and _tk_offer.active_coupon and toolkit_offer_price_fmt and toolkit_offer_price_fmt != toolkit_mrp_fmt %}
+            <p class="toolkit-plan__offer-note">
+              {{ toolkit_offer_headline|default('Limited-time offer') }} —
+              use coupon <strong>{{ _tk_offer.active_coupon }}</strong> for ₹{{ toolkit_offer_price_fmt }}
+            </p>
+            {% endif %}
             <ul class="toolkit-plan__features">
               <li><i class="bx bxs-check-circle" aria-hidden="true"></i> Expert-designed counselling frameworks &amp; session plans</li>
               <li><i class="bx bxs-check-circle" aria-hidden="true"></i> Psychometric assessment guides &amp; interpretation keys</li>
