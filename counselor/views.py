@@ -1957,6 +1957,17 @@ def CounselorCoursepayment(request):
         'certification_heading': "Certification & Career Advancement",
         'certification_intro': "Every student has unique emotional strengths and growth areas-our assessment reveals all six and gives clear steps to improve.",
         'refund_heading': "No Refund Policy",
+        'toolkit_offer_eyebrow': "Complimentary Offer",
+        'toolkit_offer_heading': "EXCLUSIVE BONUS: COMPLIMENTARY ACCESS TO THE TOPTEEN COUNSELLOR'S TOOLKIT",
+        'toolkit_offer_tagline': "Go Beyond Learning. Be Equipped to Practise.",
+        'toolkit_offer_body': (
+            "Enrol in the TopTeen Career Counsellor Course and receive complimentary premium access "
+            "to the Counsellor's Toolkit – a comprehensive collection of professional counselling "
+            "frameworks, psychometric assessment guides, career exploration resources, practical "
+            "worksheets and ready-to-use tools to put your learning into practice."
+        ),
+        'toolkit_offer_edge': "Your Course. Your Toolkit. Your Professional Edge.",
+        'toolkit_offer_free': "Included Free with Course Enrolment.",
         'faq_heading': "Got Questions? We've Got Answers!",
         'features': [
             {'title': 'Expert-Designed Curriculum', 'description': 'Created by experienced career counselling professionals using proven, real-world methods that deliver results.', 'icon': 'c-program-icon1.png'},
@@ -2009,6 +2020,122 @@ def CounselorCoursepayment(request):
         else:
             counselor_course_video_embed_url = counselor_course_video_url
 
+    # Toolkit offer strip (complimentary with course + standalone limited-time buy)
+    toolkit_offer = {}
+    toolkit_mrp_fmt = "2,000"
+    toolkit_price_fmt = "1,000"
+    toolkit_savings_fmt = "1,000"
+    toolkit_offer_phase = "limited"
+    toolkit_offer_headline = "Limited-time offer"
+    toolkit_is_discounted = True
+    toolkit_buy_url = ""
+    try:
+        from counselor.toolkit_offers import resolve_checkout
+        from counselor.models import CounselorToolkitSettings, Counselor as _CounselorModel
+
+        toolkit_offer = resolve_checkout(
+            CounselorToolkitSettings.load(),
+            auto_apply=True,
+        ) or {}
+        toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or toolkit_mrp_fmt
+        toolkit_price_fmt = (
+            toolkit_offer.get("charge_fmt")
+            or toolkit_offer.get("offer_price_fmt")
+            or toolkit_price_fmt
+        )
+        toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or toolkit_savings_fmt
+        toolkit_offer_phase = toolkit_offer.get("phase") or toolkit_offer_phase
+        toolkit_offer_headline = toolkit_offer.get("headline") or toolkit_offer_headline
+        toolkit_is_discounted = bool(toolkit_offer.get("is_discounted"))
+        if request.user.is_authenticated:
+            _tk_coun = (
+                _CounselorModel.objects.filter(coun_user=request.user)
+                .order_by("id")
+                .first()
+            )
+            if _tk_coun:
+                toolkit_buy_url = reverse("counselor:toolkit", args=[_tk_coun.id])
+        if not toolkit_buy_url:
+            from urllib.parse import quote
+
+            toolkit_buy_url = (
+                reverse("users:login")
+                + "?next="
+                + quote(reverse("counselor:CounselorCoursepayment") + "#complimentary-toolkit-offer")
+            )
+    except Exception:
+        toolkit_offer = {}
+
+    curriculum_url = reverse("counselor:counselor_course_detail")
+
+    # Public marketing preview of toolkit chapters (titles only; no PDF access).
+    toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+    try:
+        from counselor.toolkit import build_toolkit_index
+
+        outline = build_toolkit_index() or {}
+        preview_sections = []
+        for section in outline.get("sections") or []:
+            items = []
+            for unit in section.get("learning_units") or section.get("bundles") or []:
+                chapter = unit.get("chapter")
+                if chapter is not None:
+                    items.append(
+                        {
+                            "title": getattr(chapter, "title", "") or "",
+                            "code": getattr(chapter, "resource_code", "") or "",
+                            "kind": "reading",
+                        }
+                    )
+                for exercise in unit.get("exercises") or []:
+                    items.append(
+                        {
+                            "title": getattr(exercise, "title", "") or "",
+                            "code": getattr(exercise, "resource_code", "") or "",
+                            "kind": "exercise",
+                        }
+                    )
+                for other in unit.get("others") or []:
+                    items.append(
+                        {
+                            "title": getattr(other, "title", "") or "",
+                            "code": getattr(other, "resource_code", "") or "",
+                            "kind": "other",
+                        }
+                    )
+            if not items:
+                for resource in section.get("resources") or []:
+                    kind = getattr(resource, "content_kind", "") or "other"
+                    if kind == "questionnaire":
+                        kind = "exercise"
+                    elif kind == "reading":
+                        kind = "reading"
+                    else:
+                        kind = "other"
+                    items.append(
+                        {
+                            "title": getattr(resource, "title", "") or "",
+                            "code": getattr(resource, "resource_code", "") or "",
+                            "kind": kind,
+                        }
+                    )
+            preview_sections.append(
+                {
+                    "title": section.get("title") or "",
+                    "objective": (section.get("objective") or "").strip(),
+                    "count": section.get("count") or len(items),
+                    # Avoid key name "items" — Jinja treats dict.items as the method.
+                    "entries": items,
+                }
+            )
+        toolkit_index = {
+            "sections": preview_sections,
+            "resource_count": outline.get("resource_count") or 0,
+            "category_count": outline.get("category_count") or len(preview_sections),
+        }
+    except Exception:
+        toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+
     context = {
         'key': settings.RAZORPAY_API_KEY,
         'payment': razorpay_order,
@@ -2035,6 +2162,16 @@ def CounselorCoursepayment(request):
         'counselor_course_video_embed_url': counselor_course_video_embed_url,
         'counselor_course_video_thumbnail_url': counselor_course_video_thumbnail_url,
         'counselor_course_video_yt_id': counselor_course_video_yt_id,
+        'toolkit_offer': toolkit_offer,
+        'toolkit_mrp_fmt': toolkit_mrp_fmt,
+        'toolkit_price_fmt': toolkit_price_fmt,
+        'toolkit_savings_fmt': toolkit_savings_fmt,
+        'toolkit_offer_phase': toolkit_offer_phase,
+        'toolkit_offer_headline': toolkit_offer_headline,
+        'toolkit_is_discounted': toolkit_is_discounted,
+        'toolkit_buy_url': toolkit_buy_url,
+        'toolkit_index': toolkit_index,
+        'curriculum_url': curriculum_url,
         'breadcrumb': get_breadcrumb([
             {'text': 'Home', 'url': reverse('core:home')},
             {'text': 'Career Counseling Course', 'url': ''},

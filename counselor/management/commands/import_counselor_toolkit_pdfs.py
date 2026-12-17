@@ -1,10 +1,11 @@
 """
 Import counselor toolkit PDFs from the sample content folder into the database.
 
-Every PDF is uploaded. Short and long filenames for the same id (for example
-CE03.pdf and CE03 Career Comparison Matrix.pdf) are stored as separate rows when
-their content differs. Metadata from the master resource index is applied to the
-primary id row when available.
+Every PDF is uploaded. For the same id, bare reading PDFs (SC03.pdf) keep the
+plain code and content_kind=reading. Questionnaire / worksheet companions
+(SC03- student interest discovery form.pdf) get a -Q- suffix and
+content_kind=questionnaire. Metadata from the master resource index is applied
+to the reading row when available.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from counselor.models import (
     CounselorToolkitGroup,
     CounselorToolkitResource,
     CounselorToolkitSettings,
+    ToolkitContentKind,
+    infer_toolkit_content_kind,
 )
 from counselor.toolkit import seed_toolkit_outline
 
@@ -58,12 +61,12 @@ def filename_title(path: Path, base_code: str) -> str:
     return base_code
 
 
-def slug_suffix(path: Path, base_code: str) -> str:
+def slug_suffix(path: Path, base_code: str, *, max_len: int = 18) -> str:
     title = filename_title(path, base_code)
     slug = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").upper()
     if not slug:
         return "ALT"
-    return slug[:40]
+    return slug[:max_len].strip("-") or "ALT"
 
 
 def category_number_from_path(path: Path, root: Path) -> int | None:
@@ -90,14 +93,21 @@ def group_letter_from_path(path: Path, root: Path) -> str | None:
     return None
 
 
-def assign_unique_codes(paths_by_base: dict[str, list[Path]]) -> list[tuple[str, str, Path]]:
-    """
-    Return (unique_code, base_code, path) for every PDF.
+def content_kind_for_path(path: Path, base_code: str) -> str:
+    """Bare SC03.pdf → reading; SC03- student interest discovery form.pdf → questionnaire."""
+    if is_bare_code_filename(path, base_code):
+        return ToolkitContentKind.READING
+    return infer_toolkit_content_kind(filename=path.name, title=filename_title(path, base_code))
 
-    One file keeps the plain base id (preferred for the master index). Extra files
-    for the same base id get a suffix so both PDFs can be stored.
+
+def assign_unique_codes(paths_by_base: dict[str, list[Path]]) -> list[tuple[str, str, Path, str]]:
     """
-    assigned: list[tuple[str, str, Path]] = []
+    Return (unique_code, base_code, path, content_kind) for every PDF.
+
+    Bare reading PDFs (SC03.pdf) keep the plain base id. Questionnaire / worksheet
+    companions get a suffix so both files are stored and labelled correctly.
+    """
+    assigned: list[tuple[str, str, Path, str]] = []
     used = set()
 
     def take(code: str) -> str:
@@ -110,24 +120,28 @@ def assign_unique_codes(paths_by_base: dict[str, list[Path]]) -> list[tuple[str,
         return candidate
 
     for base_code, paths in sorted(paths_by_base.items()):
-        paths = sorted(paths, key=lambda p: (is_bare_code_filename(p, base_code), len(p.stem), p.name))
-        # Prefer a descriptive filename for the plain base code.
+        # Prefer bare-code reading PDF for the plain base id.
         primary = sorted(
             paths,
             key=lambda p: (
-                0 if not is_bare_code_filename(p, base_code) else 1,
-                -len(p.stem),
+                0 if is_bare_code_filename(p, base_code) else 1,
+                0 if content_kind_for_path(p, base_code) == ToolkitContentKind.READING else 1,
+                len(p.stem),
                 p.name,
             ),
         )[0]
         for path in paths:
+            kind = content_kind_for_path(path, base_code)
             if path == primary:
                 unique = take(base_code)
             elif is_bare_code_filename(path, base_code):
                 unique = take(f"{base_code}-A")
+            elif kind == ToolkitContentKind.QUESTIONNAIRE:
+                # Keep under CharField(64): SC-03-Q-STUDENT-INTEREST
+                unique = take(f"{base_code}-Q-{slug_suffix(path, base_code, max_len=18)}")
             else:
-                unique = take(f"{base_code}-{slug_suffix(path, base_code)}")
-            assigned.append((unique, base_code, path))
+                unique = take(f"{base_code}-{slug_suffix(path, base_code, max_len=24)}")
+            assigned.append((unique, base_code, path, kind))
     return assigned
 
 
@@ -203,7 +217,7 @@ class Command(BaseCommand):
         assigned = assign_unique_codes(by_base)
         created = updated = unchanged = failed = 0
 
-        for unique_code, base_code, path in assigned:
+        for unique_code, base_code, path, content_kind in assigned:
             size = path.stat().st_size
             if size > max_bytes:
                 failed += 1
@@ -231,35 +245,42 @@ class Command(BaseCommand):
                         break
 
             meta = meta_by_code.get(base_code) or {}
-            # Plain base-code rows keep master-index title/purpose; variants use the filename.
-            if unique_code == base_code and meta.get("title"):
+            # Reading (bare id) keeps master-index title; questionnaires use the filename.
+            if content_kind == ToolkitContentKind.READING and unique_code == base_code and meta.get("title"):
                 title = (meta.get("title") or "").strip()
                 purpose = (meta.get("purpose") or "").strip()
                 audience = (meta.get("audience") or "").strip()
-                format_label = (meta.get("format") or "PDF").strip() or "PDF"
+            elif content_kind == ToolkitContentKind.READING and unique_code == base_code:
+                title = filename_title(path, base_code)
+                if title == base_code:
+                    title = f"{base_code} reading guide"
+                purpose = (meta.get("purpose") or "").strip() or "Reading content for counselors."
+                audience = (meta.get("audience") or "").strip() or "Counsellors"
             else:
                 title = filename_title(path, base_code)
                 purpose = (meta.get("purpose") or "").strip()
-                if unique_code != base_code:
-                    purpose = (
-                        f"Additional PDF for {base_code}. "
-                        + (purpose if purpose else "Uploaded from the counselor toolkit content folder.")
-                    ).strip()
-                audience = (meta.get("audience") or "").strip()
-                format_label = "PDF"
+                purpose = (
+                    f"Questionnaire / worksheet for {base_code}. "
+                    + (purpose if purpose else "Fillable student or counsellor form.")
+                ).strip()
+                audience = (meta.get("audience") or "").strip() or "Students / Counsellors"
+            format_label = ToolkitContentKind.FORMAT_DEFAULTS.get(content_kind, "PDF")
 
             try:
                 sort_order = int(base_code.split("-", 1)[1])
             except Exception:
                 sort_order = 0
-            if unique_code != base_code:
+            # Keep questionnaire next to its reading twin (reading = N, questionnaire = N*100+1).
+            if content_kind == ToolkitContentKind.QUESTIONNAIRE:
                 sort_order = sort_order * 100 + 1
+            elif unique_code != base_code:
+                sort_order = sort_order * 100 + 2
 
             existing = CounselorToolkitResource.objects.filter(resource_code=unique_code).first()
             if options["dry_run"]:
                 action = "replace" if existing and options["replace"] else ("skip-existing" if existing else "create")
                 self.stdout.write(
-                    f"{action}\t{unique_code}\tbase={base_code}\tcat={cat_num}\t"
+                    f"{action}\t{unique_code}\tbase={base_code}\tkind={content_kind}\tcat={cat_num}\t"
                     f"group={getattr(group, 'title', '-')}\t{path.name}\t{size}"
                 )
                 continue
@@ -282,6 +303,7 @@ class Command(BaseCommand):
             target.title = title[:255]
             target.purpose = purpose
             target.audience = audience[:120]
+            target.content_kind = content_kind
             target.format_label = format_label[:80]
             target.sort_order = sort_order
             target.is_published = True
@@ -293,9 +315,15 @@ class Command(BaseCommand):
             CounselorToolkitResource.objects.filter(pk=target.pk).update(
                 file_size=size,
                 original_filename=path.name[:255],
+                content_kind=content_kind,
+                format_label=format_label[:80],
             )
             target.file_size = size
-            self.stdout.write(self.style.SUCCESS(f"saved {unique_code} <- {path.name} ({target.file_size_label})"))
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"saved {unique_code} [{content_kind}] <- {path.name} ({target.file_size_label})"
+                )
+            )
 
         if options["dry_run"]:
             self.stdout.write(

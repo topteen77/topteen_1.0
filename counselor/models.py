@@ -1,4 +1,5 @@
 import os
+import re
 
 from django.db import models
 from institute.models import Institute, StudentManagement
@@ -640,6 +641,75 @@ class CounselorToolkitGroup(models.Model):
         return f"{self.category.title} — {self.title}"
 
 
+class ToolkitContentKind:
+    """Reading guides vs fillable questionnaires / worksheets that share an ID."""
+
+    READING = "reading"
+    QUESTIONNAIRE = "questionnaire"
+    OTHER = "other"
+    CHOICES = (
+        (READING, "Reading content"),
+        (QUESTIONNAIRE, "Questionnaire / worksheet"),
+        (OTHER, "Other"),
+    )
+    LABELS = dict(CHOICES)
+    FORMAT_DEFAULTS = {
+        READING: "Reading PDF",
+        QUESTIONNAIRE: "Questionnaire PDF",
+        OTHER: "PDF",
+    }
+
+
+_QUESTIONNAIRE_NAME_RE = re.compile(
+    r"\b(form|forms|questionnaire|worksheet|worksheets|checklist|planner|"
+    r"matrix|template|templates|discovery|activity|activities|assignment)\b",
+    re.IGNORECASE,
+)
+
+
+def infer_toolkit_content_kind(*, filename="", title="", format_label="") -> str:
+    """
+    Detect reading vs questionnaire from upload naming.
+
+    Bare codes like ``SC03.pdf`` are reading content. Descriptive names with
+    form / worksheet / questionnaire (e.g. ``SC03- student interest discovery form.pdf``)
+    are questionnaires.
+    """
+    name = os.path.basename(filename or "") or ""
+    stem = os.path.splitext(name)[0].strip()
+    haystack = " ".join(part for part in (stem, title or "", format_label or "") if part).strip()
+    if not haystack:
+        return ToolkitContentKind.READING
+
+    # Bare code only: SC03, SC-03, CW01, CE 03
+    if re.fullmatch(r"[A-Za-z]+\s*-?\s*\d{1,3}", stem or ""):
+        return ToolkitContentKind.READING
+
+    fmt = (format_label or "").strip().lower()
+    if "questionnaire" in fmt or "worksheet" in fmt or "form" in fmt:
+        return ToolkitContentKind.QUESTIONNAIRE
+    if "reading" in fmt or "guide" in fmt or "handbook" in fmt:
+        return ToolkitContentKind.READING
+
+    if _QUESTIONNAIRE_NAME_RE.search(haystack):
+        return ToolkitContentKind.QUESTIONNAIRE
+    # Descriptive but not a form → still treat as reading companion material
+    if re.match(r"^[A-Za-z]+\s*-?\s*\d{1,3}\b", stem or ""):
+        remainder = re.sub(r"^[A-Za-z]+\s*-?\s*\d{1,3}\s*", "", stem or "").strip(" -_")
+        if remainder:
+            return ToolkitContentKind.QUESTIONNAIRE
+    return ToolkitContentKind.READING
+
+
+def toolkit_base_code(resource_code: str) -> str:
+    """SC-03-STUDENT-INTEREST → SC-03; SC-03-A → SC-03."""
+    code = (resource_code or "").strip().upper()
+    if not code:
+        return ""
+    match = re.match(r"^([A-Z]+-\d{1,3})", code)
+    return match.group(1) if match else code
+
+
 class CounselorToolkitResource(models.Model):
     """One PDF in the counselor toolkit. The public index is generated from these rows."""
 
@@ -657,14 +727,25 @@ class CounselorToolkitResource(models.Model):
         verbose_name="Section",
     )
     resource_code = models.CharField(
-        max_length=32,
+        max_length=64,
         blank=True,
         verbose_name="ID",
-        help_text="Index id, for example CG-01 or SC-02.",
+        help_text="Index id, for example CG-01, SC-02, or SC-03-Q-FORM for a questionnaire twin.",
     )
     title = models.CharField(max_length=255, verbose_name="Resource")
     purpose = models.TextField(blank=True)
     audience = models.CharField(max_length=120, blank=True, verbose_name="Target audience")
+    content_kind = models.CharField(
+        max_length=20,
+        choices=ToolkitContentKind.CHOICES,
+        default=ToolkitContentKind.READING,
+        verbose_name="Content type",
+        help_text=(
+            "Reading content = guide PDF (e.g. SC03.pdf). "
+            "Questionnaire / worksheet = fillable form PDF "
+            "(e.g. SC03- student interest discovery form.pdf)."
+        ),
+    )
     format_label = models.CharField(
         max_length=80,
         default="PDF",
@@ -699,18 +780,57 @@ class CounselorToolkitResource(models.Model):
             raise ValidationError({"document": "Upload a PDF."})
         if not getattr(document, "_committed", True):
             validate_toolkit_pdf(document)
+        self._apply_content_kind_defaults()
+
+    def _apply_content_kind_defaults(self):
+        filename = self.original_filename or os.path.basename(
+            getattr(self.document, "name", "") or ""
+        )
+        inferred = infer_toolkit_content_kind(
+            filename=filename,
+            title=self.title or "",
+            format_label=self.format_label or "",
+        )
+        # Keep an explicit "Other"; otherwise prefer inference from the PDF name.
+        if self.content_kind != ToolkitContentKind.OTHER:
+            if not self.content_kind or self.content_kind == ToolkitContentKind.READING:
+                self.content_kind = inferred
+            elif (
+                self.content_kind == ToolkitContentKind.QUESTIONNAIRE
+                and inferred == ToolkitContentKind.READING
+                and filename
+                and re.fullmatch(
+                    r"[A-Za-z]+\s*-?\s*\d{1,3}",
+                    os.path.splitext(os.path.basename(filename))[0].strip() or "",
+                )
+            ):
+                self.content_kind = ToolkitContentKind.READING
+        fmt = (self.format_label or "").strip()
+        if not fmt or fmt.upper() == "PDF":
+            self.format_label = ToolkitContentKind.FORMAT_DEFAULTS.get(
+                self.content_kind, "PDF"
+            )
 
     def save(self, *args, **kwargs):
         document = self.document
         if document and not getattr(document, "_committed", True):
             self.file_size = int(getattr(document, "size", 0) or 0)
             self.original_filename = os.path.basename(getattr(document, "name", "") or "")[:255]
+        self._apply_content_kind_defaults()
         self.full_clean()
         super().save(*args, **kwargs)
 
     @property
     def file_size_label(self):
         return format_toolkit_file_size(self.file_size)
+
+    @property
+    def content_kind_label(self):
+        return ToolkitContentKind.LABELS.get(self.content_kind, "PDF")
+
+    @property
+    def base_code(self):
+        return toolkit_base_code(self.resource_code)
 
 
 def format_toolkit_file_size(num):

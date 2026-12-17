@@ -28,6 +28,8 @@ from .models import (
     CounselorToolkitGroup,
     CounselorToolkitResource,
     CounselorToolkitSettings,
+    ToolkitContentKind,
+    infer_toolkit_content_kind,
 )
 from counselor.models import validate_toolkit_pdf
 from counselor.toolkit import seed_toolkit_outline
@@ -729,7 +731,13 @@ class CounselorToolkitResourceForm(forms.ModelForm):
         limit = CounselorToolkitSettings.load()
         self.fields["document"].help_text = (
             f"PDF only. Maximum size is {limit.max_upload_mb} MB. "
-            "Change the limit in Counselor toolkit settings."
+            "Change the limit in Counselor toolkit settings. "
+            "Bare codes (SC03.pdf) are Reading content; "
+            "forms/worksheets (SC03- student interest discovery form.pdf) are Questionnaires."
+        )
+        self.fields["content_kind"].help_text = (
+            "Auto-detected from the PDF filename when you upload. "
+            "Override here if needed."
         )
 
     def clean_document(self):
@@ -749,6 +757,30 @@ class CounselorToolkitResourceForm(forms.ModelForm):
         category = cleaned.get("category")
         if group and category and group.category_id != category.id:
             self.add_error("group", "Choose a section that belongs to the selected category.")
+        uploaded = self.files.get("document")
+        filename = getattr(uploaded, "name", "") if uploaded else (
+            cleaned.get("original_filename")
+            or getattr(self.instance, "original_filename", "")
+            or ""
+        )
+        kind = cleaned.get("content_kind") or ToolkitContentKind.READING
+        inferred = infer_toolkit_content_kind(
+            filename=filename,
+            title=cleaned.get("title") or "",
+            format_label=cleaned.get("format_label") or "",
+        )
+        # New upload / still default reading → adopt questionnaire when filename says so.
+        if uploaded or kind == ToolkitContentKind.READING:
+            if inferred == ToolkitContentKind.QUESTIONNAIRE:
+                cleaned["content_kind"] = ToolkitContentKind.QUESTIONNAIRE
+            elif uploaded and inferred == ToolkitContentKind.READING:
+                cleaned["content_kind"] = ToolkitContentKind.READING
+        fmt = (cleaned.get("format_label") or "").strip()
+        if not fmt or fmt.upper() == "PDF":
+            cleaned["format_label"] = ToolkitContentKind.FORMAT_DEFAULTS.get(
+                cleaned.get("content_kind") or inferred,
+                "PDF",
+            )
         return cleaned
 
 
@@ -848,6 +880,7 @@ class CounselorToolkitResourceAdmin(admin.ModelAdmin):
     list_display = (
         "resource_code",
         "title",
+        "content_kind",
         "category",
         "format_label",
         "size_display",
@@ -855,7 +888,7 @@ class CounselorToolkitResourceAdmin(admin.ModelAdmin):
         "preview_link",
         "updated_at",
     )
-    list_filter = ("is_published", "category", "group", "format_label")
+    list_filter = ("content_kind", "is_published", "category", "group", "format_label")
     search_fields = ("resource_code", "title", "purpose", "audience", "original_filename")
     readonly_fields = ("file_size_label", "original_filename", "preview", "created_at", "updated_at")
     fieldsets = (
@@ -869,13 +902,16 @@ class CounselorToolkitResourceAdmin(admin.ModelAdmin):
                     "title",
                     "purpose",
                     "audience",
+                    "content_kind",
                     "format_label",
                     "sort_order",
                     "is_published",
                 ),
                 "description": (
                     "These fields are the master resource index columns counselors see. "
-                    "The index is rebuilt from published PDFs, so add, edit, or delete a row to change it."
+                    "Use Content type to mark Reading content (SC03.pdf) vs "
+                    "Questionnaire / worksheet (SC03- student interest discovery form.pdf). "
+                    "The index is rebuilt from published PDFs."
                 ),
             },
         ),

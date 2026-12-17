@@ -1,0 +1,222 @@
+{% extends 'template20/logged-in-base.html' %}
+
+{% block title_content %}Counselor Toolkit | TopTeen{% endblock %}
+{% block description_content %}Counselor toolkit chapters, readings, and exercises.{% endblock %}
+
+{% block bodyclass %}{{ super() }} toolkit-learning-page{% endblock %}
+
+{# Match course learning: focused workspace only #}
+{% block chatbot %}{% endblock %}
+{% block chatbot_css %}{% endblock %}
+{% block chatbot_js %}{% endblock %}
+
+{% block additionalhead %}
+{{ super() }}
+<style>
+  .logged-in.toolkit-learning-page header,
+  .logged-in.toolkit-learning-page footer {
+    display: none !important;
+  }
+  html:has(body.toolkit-learning-page),
+  body.toolkit-learning-page {
+    height: 100%;
+    overflow: hidden;
+  }
+  .toolkit-learning-page {
+    --tk-topbar-h: 56px;
+    --tk-layout-pad: 8px;
+    padding-top: var(--tk-topbar-h);
+    background: #f5f6fb;
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .toolkit-learning-page .profile-sidebar,
+  .toolkit-learning-page .user-profile-card {
+    display: none !important;
+  }
+  .tk-learn-top-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1100;
+    height: var(--tk-topbar-h);
+    background: #ffffff;
+    border-bottom: 1px solid #e9ecf6;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+  }
+  .tk-learn-top-header .container-fluid {
+    height: 100%;
+  }
+  .tk-learn-top-header-inner {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
+  }
+  .tk-learn-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: #111827;
+    min-width: 0;
+  }
+  .tk-learn-brand img {
+    width: 118px;
+    object-fit: contain;
+    border-radius: 8px;
+  }
+  .tk-learn-top-meta {
+    flex: 1;
+    max-width: 420px;
+    min-width: 160px;
+  }
+  .tk-learn-top-meta__label {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 0;
+    line-height: 1.2;
+  }
+  .tk-learn-top-meta__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 750;
+    color: #142033;
+    line-height: 1.25;
+  }
+  .tk-learn-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .tk-learn-top-actions .btn-dashboard {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: #5249DF;
+    color: #fff !important;
+    border: none;
+    border-radius: 10px;
+    padding: .45rem .9rem;
+    font-weight: 700;
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .tk-learn-top-actions .btn-dashboard:hover {
+    background: #4338ca;
+    color: #fff !important;
+  }
+  .tk-learn-layout {
+    padding: var(--tk-layout-pad);
+    height: calc(100vh - var(--tk-topbar-h));
+    max-height: calc(100vh - var(--tk-topbar-h));
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  /* Focus mode: fill remaining viewport; no page scroll. */
+  .toolkit-learning-page .tk-learn {
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    gap: .65rem;
+  }
+  .toolkit-learning-page .tk-learn__sidebar {
+    align-self: stretch;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+  .toolkit-learning-page .tk-learn__main {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .toolkit-learning-page .tk-learn__frame-wrap {
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  .toolkit-learning-page .tk-learn__frame {
+    height: 100%;
+    min-height: 0;
+  }
+  .toolkit-learning-page .tk-learn__empty {
+    min-height: 0;
+  }
+  @media (max-width: 960px) {
+    html:has(body.toolkit-learning-page),
+    body.toolkit-learning-page {
+      overflow: auto;
+    }
+    .toolkit-learning-page {
+      --tk-topbar-h: 52px;
+      height: auto;
+      max-height: none;
+      overflow: visible;
+    }
+    .tk-learn-brand img {
+      width: 104px;
+    }
+    .tk-learn-top-meta {
+      display: none;
+    }
+    .tk-learn-layout {
+      height: auto;
+      max-height: none;
+      overflow: visible;
+    }
+    .toolkit-learning-page .tk-learn {
+      height: auto;
+      min-height: 0;
+      max-height: none;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="toolkit-learning-page">
+  <div class="tk-learn-top-header">
+    <div class="container-fluid">
+      <div class="tk-learn-top-header-inner">
+        <a href="{{ url('counselor:CounselorDashboardView', args=[counselor.id]) }}"
+           class="tk-learn-brand"
+           aria-label="Go to dashboard">
+          <img src="{{ static('images_new/logos/logo.svg') }}"
+               alt="TopTeen"
+               onerror="this.style.display='none'">
+        </a>
+
+        <div class="tk-learn-top-meta">
+          <span class="tk-learn-top-meta__label">Counselor Toolkit</span>
+          <p class="tk-learn-top-meta__title">Chapters, readings &amp; exercises</p>
+        </div>
+
+        <div class="tk-learn-top-actions">
+          <a href="{{ url('counselor:CounselorDashboardView', args=[counselor.id]) }}"
+             class="btn-dashboard">
+            <i class='bx bx-home'></i> My Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container-fluid tk-learn-layout">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    {% include "template_v2/counselor/fragments/toolkit_learning_workspace.html" %}
+  </div>
+</section>
+{% endblock %}

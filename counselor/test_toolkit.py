@@ -14,6 +14,8 @@ from counselor.models import (
     CounselorToolkitGroup,
     CounselorToolkitResource,
     CounselorToolkitSettings,
+    ToolkitContentKind,
+    infer_toolkit_content_kind,
     validate_toolkit_pdf,
 )
 from counselor.toolkit import (
@@ -111,6 +113,54 @@ class CounselorToolkitTests(TestCase):
             is_success=choices.YesNoChoices.NO,
         )
         Payment.objects.filter(pk=payment.pk).update(is_success=choices.YesNoChoices.YES)
+
+    def test_infer_reading_vs_questionnaire_from_filename(self):
+        self.assertEqual(
+            infer_toolkit_content_kind(filename="SC03.pdf"),
+            ToolkitContentKind.READING,
+        )
+        self.assertEqual(
+            infer_toolkit_content_kind(filename="SC03- student  interest discovery form.pdf"),
+            ToolkitContentKind.QUESTIONNAIRE,
+        )
+        self.assertEqual(
+            infer_toolkit_content_kind(filename="SC05 Student Strengths and Abilities Worksheet.pdf"),
+            ToolkitContentKind.QUESTIONNAIRE,
+        )
+        self.assertEqual(
+            infer_toolkit_content_kind(filename="CG01.pdf"),
+            ToolkitContentKind.READING,
+        )
+
+    def test_index_bundles_chapter_with_exercise(self):
+        seed_toolkit_outline()
+        category = CounselorToolkitCategory.objects.get(sort_order=2)
+        CounselorToolkitResource.objects.create(
+            category=category,
+            resource_code="SC-03",
+            title="Student Interest Discovery",
+            content_kind=ToolkitContentKind.READING,
+            format_label="Reading PDF",
+            document=_pdf("SC03.pdf"),
+        )
+        CounselorToolkitResource.objects.create(
+            category=category,
+            resource_code="SC-03-Q-FORM",
+            title="student interest discovery form",
+            content_kind=ToolkitContentKind.QUESTIONNAIRE,
+            format_label="Questionnaire PDF",
+            document=_pdf("SC03- student interest discovery form.pdf"),
+        )
+        index = build_toolkit_index()
+        section = next(item for item in index["sections"] if item["id"] == category.id)
+        self.assertEqual(section["count"], 2)
+        self.assertEqual(section["groups"], [])
+        self.assertEqual(len(section["bundles"]), 1)
+        bundle = section["bundles"][0]
+        self.assertEqual(bundle["base_code"], "SC-03")
+        self.assertEqual(bundle["chapter"].resource_code, "SC-03")
+        self.assertEqual(len(bundle["exercises"]), 1)
+        self.assertEqual(bundle["exercises"][0].resource_code, "SC-03-Q-FORM")
 
     def test_pdf_only_and_size_limit(self):
         docx = SimpleUploadedFile("notes.docx", b"PK\x03\x04not-a-pdf", content_type="application/vnd.openxmlformats")

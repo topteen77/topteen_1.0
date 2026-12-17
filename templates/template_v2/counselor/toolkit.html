@@ -341,6 +341,60 @@
     display: inline-flex; align-items: center; gap: .25rem;
   }
   .toolkit-res-card__meta i { font-size: .95rem; opacity: .85; }
+  .toolkit-res-card__kind {
+    font-weight: 800; letter-spacing: .02em;
+    border-radius: 999px; padding: .15rem .5rem;
+  }
+  .toolkit-res-card__kind--reading {
+    color: #0369a1; background: rgba(3,105,161,.12);
+  }
+  .toolkit-res-card__kind--questionnaire {
+    color: #0f766e; background: rgba(15,118,110,.12);
+  }
+  .toolkit-res-card__kind--other {
+    color: #64748b; background: rgba(100,116,139,.12);
+  }
+  .toolkit-group-label--reading i { color: #0369a1; }
+  .toolkit-group-label--questionnaire i { color: #0f766e; }
+
+  .toolkit-chapter-list {
+    display: grid;
+    gap: .85rem;
+    margin-top: .35rem;
+  }
+  .toolkit-chapter {
+    border: 1px solid #d7dde8;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #f8fafc, #ffffff);
+    padding: .85rem .9rem 1rem;
+  }
+  .toolkit-chapter__head {
+    display: flex; align-items: flex-start; gap: .65rem;
+    margin-bottom: .75rem;
+  }
+  .toolkit-chapter__code {
+    flex: 0 0 auto;
+    font-size: 11px; font-weight: 800; letter-spacing: .03em;
+    color: #4338ca;
+    background: rgba(67,56,202,.1);
+    border-radius: 999px; padding: .28rem .65rem;
+  }
+  .toolkit-chapter__titles { min-width: 0; }
+  .toolkit-chapter__title {
+    display: block; font-size: 14px; font-weight: 800; color: #142033; line-height: 1.3;
+  }
+  .toolkit-chapter__sub {
+    display: block; margin-top: .15rem; font-size: 12px; color: #5b677a; font-weight: 650;
+  }
+  .toolkit-chapter__parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: .65rem;
+  }
+  .toolkit-chapter .toolkit-res-card {
+    margin: 0;
+    min-height: 0;
+  }
   .toolkit-res-card__actions {
     display: flex; gap: .45rem; margin-top: auto;
   }
@@ -1108,139 +1162,23 @@
 
   {% if has_toolkit_access %}
   <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
-
-  <div class="toolkit-kpi-row">
-    <div class="toolkit-kpi">
-      <div class="toolkit-kpi__icon toolkit-kpi__icon--a"><i class="bx bx-file" aria-hidden="true"></i></div>
-      <div><strong>{{ toolkit_index.resource_count }}</strong><span>Ready-to-use PDFs</span></div>
-    </div>
-    <div class="toolkit-kpi">
-      <div class="toolkit-kpi__icon toolkit-kpi__icon--b"><i class="bx bx-category" aria-hidden="true"></i></div>
-      <div><strong>{{ toolkit_index.category_count }}</strong><span>Counseling categories</span></div>
-    </div>
-    <div class="toolkit-kpi">
-      <div class="toolkit-kpi__icon toolkit-kpi__icon--c"><i class="bx bx-search-alt" aria-hidden="true"></i></div>
-      <div><strong>Search</strong><span>Find by ID, purpose, audience</span></div>
-    </div>
-    <div class="toolkit-kpi">
-      <div class="toolkit-kpi__icon toolkit-kpi__icon--d"><i class="bx bx-show-alt" aria-hidden="true"></i></div>
-      <div><strong>Preview</strong><span>Open PDFs before download</span></div>
-    </div>
+  {% if just_paid %}
+  <div class="toolkit-alert toolkit-alert--success" style="margin-bottom:1rem;">
+    <i class="bx bx-check-circle" aria-hidden="true"></i>
+    <div>Payment received. Your counselor toolkit is unlocked.</div>
   </div>
-
-  <div class="toolkit-panel" style="margin-bottom:.85rem;">
-    <div class="toolkit-panel__title"><i class="bx bx-search-alt" aria-hidden="true"></i> Find a counseling resource</div>
-    <div class="toolkit-search">
-      <i class="bx bx-search" aria-hidden="true"></i>
-      <input id="toolkit-filter" type="search" placeholder="Search across all resources by id, name, or purpose" aria-label="Find a resource">
-    </div>
+  {% elif toolkit_access_via == 'course' %}
+  <div class="toolkit-alert toolkit-alert--info" style="margin-bottom:1rem;">
+    <i class="bx bx-badge-check" aria-hidden="true"></i>
+    <div>Included with your paid counselor course.</div>
   </div>
-
-  <div class="toolkit-panel toolkit-browse" data-toolkit-browse>
-    <div class="toolkit-panel__title"><i class="bx bx-category-alt" aria-hidden="true"></i> Choose a counseling category</div>
-    <p style="font-size:13px;color:var(--tk-muted);margin:0 0 .85rem;">
-      Open a category to see its session guides, worksheets, and PDF tools.
-    </p>
-    {% if toolkit_index.sections %}
-    <div class="toolkit-cat-jump" data-toolkit-cat-grid>
-      {% for section in toolkit_index.sections %}
-      {% set tone = cat_tones[(loop.index0 % 9)] %}
-      {% set ico = cat_icons[(loop.index0 % 9)] %}
-      <button type="button"
-              data-toolkit-open-cat="{{ section.id }}"
-              data-toolkit-cat-text="{{ section.title }} {{ section.objective }}">
-        <span class="toolkit-cat-jump__icon toolkit-cat-jump__icon--{{ tone }}" aria-hidden="true">
-          <i class="bx {{ ico }}"></i>
-        </span>
-        <span style="min-width:0;">
-          <span class="toolkit-cat-jump__label">{{ section.title }}</span>
-          <span class="toolkit-cat-jump__count">
-            <i class="bx bx-file" aria-hidden="true"></i>
-            {{ section.count }} resource{{ 's' if section.count != 1 else '' }}
-          </span>
-        </span>
-        <i class="bx bx-chevron-right toolkit-cat-jump__chevron" aria-hidden="true"></i>
-      </button>
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if not toolkit_index.resource_count %}
-    <div class="toolkit-empty" style="margin-top:1rem;">
-      <i class="bx bx-cloud-upload" aria-hidden="true"></i>
-      <div class="fw-semibold" style="color:var(--tk-ink);margin-bottom:.25rem;">No PDFs uploaded yet</div>
-      Categories are ready. Documents appear here after an admin uploads a PDF.
-    </div>
-    {% endif %}
+  {% elif toolkit_access_via == 'purchase' %}
+  <div class="toolkit-alert toolkit-alert--info" style="margin-bottom:1rem;">
+    <i class="bx bx-lock-open" aria-hidden="true"></i>
+    <div>Unlocked with your toolkit purchase.</div>
   </div>
-
-  <div class="toolkit-detail" data-toolkit-detail hidden>
-    <button type="button" class="toolkit-back" data-toolkit-back>
-      <i class="bx bx-arrow-back" aria-hidden="true"></i> All categories
-    </button>
-
-    {% for section in toolkit_index.sections %}
-    {% set tone = cat_tones[(loop.index0 % 9)] %}
-    {% set ico = cat_icons[(loop.index0 % 9)] %}
-    <section id="toolkit-cat-{{ section.id }}"
-             class="toolkit-section"
-             data-toolkit-section
-             data-toolkit-section-id="{{ section.id }}"
-             hidden>
-      <div class="toolkit-section__head">
-        <div class="toolkit-section__badge toolkit-cat-jump__icon--{{ tone }}" aria-hidden="true">
-          <i class="bx {{ ico }}"></i>
-        </div>
-        <div style="min-width:0;">
-          <h2>{{ section.title }}</h2>
-          {% if section.objective %}<p class="toolkit-objective">{{ section.objective }}</p>{% endif %}
-          {% if section.note %}<p class="toolkit-note">{{ section.note }}</p>{% endif %}
-        </div>
-        <div class="toolkit-section__count">{{ section.count }} resource{{ 's' if section.count != 1 else '' }}</div>
-      </div>
-
-      {% if section.resources %}
-      <div class="toolkit-res-grid">
-        {% for resource in section.resources %}
-        {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
-        {% endfor %}
-      </div>
-      {% endif %}
-
-      {% for group in section.groups %}
-      <div class="toolkit-group-label"><i class="bx bx-folder" aria-hidden="true"></i>{{ group.title }}</div>
-      <div class="toolkit-res-grid">
-        {% for resource in group.resources %}
-        {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
-        {% endfor %}
-      </div>
-      {% endfor %}
-
-      {% if not section.count %}
-      <div class="toolkit-empty">
-        <i class="bx bx-file-blank" aria-hidden="true"></i>
-        No PDF in this category yet.
-      </div>
-      {% endif %}
-    </section>
-    {% endfor %}
-  </div>
-
-  <div class="modal fade" id="toolkitPreviewModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-      <div class="modal-content" style="border-radius:16px;overflow:hidden;">
-        <div class="modal-header">
-          <h2 class="modal-title h5 mb-0" id="toolkitPreviewTitle">
-            <i class="bx bx-show-alt" aria-hidden="true" style="vertical-align:-2px;color:var(--c-accent,#5249DF);"></i>
-            Preview
-          </h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-0">
-          <iframe id="toolkitPreviewFrame" class="toolkit-preview-frame" title="PDF preview"></iframe>
-        </div>
-      </div>
-    </div>
-  </div>
+  {% endif %}
+  {% include "template_v2/counselor/fragments/toolkit_learning_workspace.html" %}
   {% endif %}
 </div>
 {% endblock %}
@@ -1364,30 +1302,32 @@
     });
   }
 
-  // Deep-link: /toolkit/1/#toolkit-cat-4 opens that category.
-  var hash = (window.location.hash || '').replace(/^#/, '');
-  var hashMatch = hash.match(/^toolkit-cat-(\d+)$/);
-  if (hashMatch) {
-    openCategory(hashMatch[1], { scroll: true });
-  } else {
-    showBrowse();
+  // Legacy category-browse UI (locked sales page does not use this).
+  if (browse || detail) {
+    var hash = (window.location.hash || '').replace(/^#/, '');
+    var hashMatch = hash.match(/^toolkit-cat-(\d+)$/);
+    if (hashMatch) {
+      openCategory(hashMatch[1], { scroll: true });
+    } else {
+      showBrowse();
+    }
   }
 
   var previewModalEl = document.getElementById('toolkitPreviewModal');
   var previewFrame = document.getElementById('toolkitPreviewFrame');
   var previewTitle = document.getElementById('toolkitPreviewTitle');
-  document.querySelectorAll('[data-toolkit-preview]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      if (!previewFrame || !previewModalEl || !window.bootstrap) return;
-      previewFrame.src = btn.getAttribute('data-toolkit-src') || '';
-      if (previewTitle) {
-        var label = btn.getAttribute('data-toolkit-title') || 'Preview';
-        previewTitle.innerHTML = '<i class="bx bx-show-alt" aria-hidden="true" style="vertical-align:-2px;color:var(--c-accent,#5249DF);"></i> ' + label;
-      }
-      window.bootstrap.Modal.getOrCreateInstance(previewModalEl).show();
-    });
-  });
   if (previewModalEl) {
+    document.querySelectorAll('[data-toolkit-preview]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!previewFrame || !window.bootstrap) return;
+        previewFrame.src = btn.getAttribute('data-toolkit-src') || '';
+        if (previewTitle) {
+          var label = btn.getAttribute('data-toolkit-title') || 'Preview';
+          previewTitle.innerHTML = '<i class="bx bx-show-alt" aria-hidden="true" style="vertical-align:-2px;color:var(--c-accent,#5249DF);"></i> ' + label;
+        }
+        window.bootstrap.Modal.getOrCreateInstance(previewModalEl).show();
+      });
+    });
     previewModalEl.addEventListener('hidden.bs.modal', function () {
       if (previewFrame) previewFrame.src = '';
     });

@@ -174,7 +174,14 @@ def counselor_toolkit(request, coun_id):
     }
     if offer_purchase or not has_access:
         context.update(_counselor_course_offer())
-    return render(request, "template_v2/counselor/toolkit.html", context)
+    # Unlocked: focused learning layout (sidebar + content + My Dashboard), like course learning.
+    # Locked: dashboard buy / marketing page.
+    template_name = (
+        "template_v2/counselor/toolkit_learning.html"
+        if has_access
+        else "template_v2/counselor/toolkit.html"
+    )
+    return render(request, template_name, context)
 
 
 def _razorpay_order_for_toolkit(user, toolkit_settings, amount=None):
