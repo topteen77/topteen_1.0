@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # TopTeens deployment: build, up, health check, rollback on failure.
 # Production/staging: domain and IP from .env (PRODUCTION_DOMAIN, STAGING_IP, PRODUCTION_SERVER_NAMES, STAGING_SERVER_NAMES).
-# Run from project root: ./deploy.sh [deploy|rebuild|rollback|stop]
+# Run from project root: ./deploy.sh [deploy|rebuild|rollback|stop|watch]
+#   ./deploy.sh watch              - follow Django/web logs (live)
+#   ./deploy.sh deploy --watch     - deploy, then follow logs
+#   ./deploy.sh watch web celery   - follow specific services
 
 set -e
 
@@ -12,7 +15,8 @@ HEALTH_INTERVAL="${HEALTH_INTERVAL:-5}"
 HEALTH_STARTUP_DELAY="${HEALTH_STARTUP_DELAY:-15}"
 
 PRODUCTION_PATH="${PRODUCTION_PATH:-/home/ubuntu/git-project/topteens}"
-LOG_PATH="${LOG_PATH:-/home/ubuntu/git-project/logs}"
+# Leave empty here so preflight can prefer LOG_PATH from .env (e.g. ./logs).
+LOG_PATH="${LOG_PATH:-}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOCKER_DIR="$ROOT/docker"
@@ -116,6 +120,11 @@ print_urls() {
   local base="http://localhost"
   [ "$app_port" != "80" ] && base="http://localhost:${app_port}"
   [ -n "${DEPLOY_HEALTH_URL:-}" ] && base="${DEPLOY_HEALTH_URL%/}"
+  # Health URL is .../health/; strip that so printed app links stay at the site root.
+  case "$base" in
+    */health) base="${base%/health}" ;;
+  esac
+  base="${base%/}"
 
   local admin_email="${LOCAL_ADMIN_EMAIL:-$(read_env_var LOCAL_ADMIN_EMAIL)}"
   local admin_password="${LOCAL_ADMIN_PASSWORD:-$(read_env_var LOCAL_ADMIN_PASSWORD)}"
@@ -169,6 +178,12 @@ preflight() {
   if [ "$APP_PORT" != "80" ] && [ "$DEPLOY_HEALTH_URL" = "http://localhost" ]; then
     DEPLOY_HEALTH_URL="http://localhost:${APP_PORT}"
   fi
+  # Always probe dedicated /health/ (plain 200, no DB). Homepage can 500 while the process is up;
+  # the catch-all used to return HTML 200 for unknown paths and masked real failures.
+  case "${DEPLOY_HEALTH_URL}" in
+    */health|*/health/) ;;
+    *) DEPLOY_HEALTH_URL="${DEPLOY_HEALTH_URL%/}/health/" ;;
+  esac
   log "Deployment path: $ROOT"
   if [ "$ROOT" != "$PRODUCTION_PATH" ]; then
     log "WARNING: Current path ($ROOT) differs from production path ($PRODUCTION_PATH)"
@@ -295,7 +310,9 @@ do_migrate() {
 
 do_collectstatic() {
   log "Collecting static files..."
-  if run_compose $COMPOSE_FILES exec -T web python manage.py collectstatic --noinput --clear 2>/dev/null; then
+  # No --clear: wiping STATIC_ROOT every deploy deletes thousands of files then
+  # recopies them (slow, noisy, unnecessary). collectstatic still overwrites updates.
+  if run_compose $COMPOSE_FILES exec -T web python manage.py collectstatic --noinput 2>/dev/null; then
     log "collectstatic OK."
   else
     log "collectstatic failed. Check web container logs. Continuing..."
@@ -503,6 +520,34 @@ stop() {
   log "Containers stopped."
 }
 
+# Follow live Django/gunicorn output from the running stack.
+# Usage: do_watch [service ...]   (default: web + gunicorn log files)
+do_watch() {
+  preflight
+  local services=("$@")
+  local log_dir="$LOG_PATH"
+  [ -n "$log_dir" ] && [ "${log_dir#/}" = "$log_dir" ] && log_dir="$ROOT/$log_dir"
+
+  if [ ${#services[@]} -gt 0 ]; then
+    log "Watching container logs: ${services[*]} (Ctrl+C to stop)"
+    (cd "$DOCKER_DIR" && exec $COMPOSE_CMD --env-file "$ROOT/.env" $COMPOSE_FILES logs -f --tail=100 "${services[@]}")
+  fi
+
+  log "Watching Django output (web container + gunicorn logs). Ctrl+C to stop."
+  mkdir -p "$log_dir" 2>/dev/null || true
+  touch "$log_dir/gunicorn_error.log" "$log_dir/gunicorn_access.log" 2>/dev/null || true
+
+  # Stream compose web stdout (startup) and gunicorn files (requests / Django errors).
+  (
+    run_compose $COMPOSE_FILES logs -f --tail=80 web 2>/dev/null | sed 's/^/[web] /' &
+    local compose_pid=$!
+    cleanup() { kill "$compose_pid" 2>/dev/null || true; }
+    trap cleanup INT TERM EXIT
+    echo "[deploy] --- gunicorn (${log_dir}) ---"
+    tail -n 80 -F "$log_dir/gunicorn_error.log" "$log_dir/gunicorn_access.log"
+  )
+}
+
 # --- ENV stack (mariadb, nginx, redis, elasticsearch, certbot) ---
 up_env() {
   preflight
@@ -618,11 +663,42 @@ down_code_remove_images() {
   log "CODE stack stopped and images removed."
 }
 
-case "${1:-deploy}" in
-  deploy) deploy ;;
-  rebuild) deploy "--no-cache" ;;
-  web) deploy_web ;;
-  web-rebuild) deploy_web "--no-cache" ;;
+cmd="${1:-deploy}"
+shift || true
+# Strip optional --watch / watch from remaining args for the main command.
+WATCH_AFTER=0
+cmd_args=()
+for a in "$@"; do
+  case "$a" in
+    --watch|watch)
+      # Bare `./deploy.sh watch` is handled below; trailing watch on other cmds
+      if [ "$cmd" != "watch" ]; then WATCH_AFTER=1; fi
+      ;;
+    *) cmd_args+=("$a") ;;
+  esac
+done
+
+case "$cmd" in
+  watch)
+    # ./deploy.sh watch [service ...]
+    do_watch "${cmd_args[@]}"
+    ;;
+  deploy)
+    deploy "${cmd_args[@]}"
+    [ "$WATCH_AFTER" = 1 ] && do_watch
+    ;;
+  rebuild)
+    deploy "--no-cache"
+    [ "$WATCH_AFTER" = 1 ] && do_watch
+    ;;
+  web)
+    deploy_web "${cmd_args[@]}"
+    [ "$WATCH_AFTER" = 1 ] && do_watch
+    ;;
+  web-rebuild)
+    deploy_web "--no-cache"
+    [ "$WATCH_AFTER" = 1 ] && do_watch
+    ;;
   rollback) rollback ;;
   stop) stop ;;
   up-env) up_env ;;
@@ -634,7 +710,7 @@ case "${1:-deploy}" in
   rebuild-code) rebuild_code ;;
   down-code-remove-images) down_code_remove_images ;;
   *)
-    echo "Usage: $0 <command>"
+    echo "Usage: $0 <command> [--watch]"
     echo ""
     echo "  ENV stack (infra):"
     echo "    up-env                 - Start env (mariadb, nginx, redis, elasticsearch, certbot)"
@@ -650,12 +726,13 @@ case "${1:-deploy}" in
     echo "    Push: set DOCKER_PUSH_TAG=topteens_django_prod or topteens_django_env (or DOCKER_PUSH_IMAGE=...)"
     echo ""
     echo "  Legacy (unified compose):"
-    echo "    deploy       - Full deploy (docker-compose.yml)"
-    echo "    rebuild      - Full deploy with --no-cache"
-    echo "    web          - Build & update web + celery + celery_beat (shared image)"
-    echo "    web-rebuild  - Same as web with --no-cache build"
-    echo "    rollback     - Rollback to :previous"
-    echo "    stop         - docker compose down"
+    echo "    deploy [--watch]  - Full deploy (docker-compose.yml); --watch follows logs after"
+    echo "    rebuild [--watch] - Full deploy with --no-cache"
+    echo "    web [--watch]     - Build & update web + celery + celery_beat (shared image)"
+    echo "    web-rebuild       - Same as web with --no-cache build"
+    echo "    rollback          - Rollback to :previous"
+    echo "    stop              - docker compose down"
+    echo "    watch [service…]  - Follow live Django/web (or named) container logs"
     exit 1
     ;;
 esac
