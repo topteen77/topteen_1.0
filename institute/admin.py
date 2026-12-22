@@ -16,6 +16,9 @@ from institute.models import (
     InstituteDiscountCoupon,
     InstituteTieUpOrder,
     InstituteTieUpLineItem,
+    AcademicSession,
+    StudentIntake,
+    PsychometricAttempt,
 )
 from users.models import User
 from core import choices
@@ -359,6 +362,34 @@ class ClassAndSectionAdmin(admin.ModelAdmin):
     
 admin.site.register(ClassAndSection,ClassAndSectionAdmin)
 
+
+class StudentManagementSessionFilter(admin.SimpleListFilter):
+    title = "Intake session"
+    parameter_name = "intake_session"
+
+    def lookups(self, request, model_admin):
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return []
+            return [
+                (
+                    session.code,
+                    "%s%s" % (session.code, " · Current" if session.is_current else ""),
+                )
+                for session in AcademicSession.objects.filter(is_active=True).order_by("-code")
+            ]
+        except Exception:
+            return []
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return queryset.filter(student__intakes__academic_session__code=value).distinct()
+
+
 class StudentManagementAdmin(admin.ModelAdmin):
     list_display = [
         "student_name",
@@ -367,11 +398,34 @@ class StudentManagementAdmin(admin.ModelAdmin):
         "student_mobile_masked",
         "parent_mobiles_masked",
         "class_and_section",
+        "intake_session",
     ]
     list_display_links = ["student_name"]
     readonly_fields = ["created", "modified"]
     list_select_related = ("student", "institute", "class_and_section")
     list_filter = [("institute", RelatedOnlyFieldListFilter)]
+
+    def get_list_display(self, request):
+        display = list(self.list_display)
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled() and "intake_session" in display:
+                display.remove("intake_session")
+        except Exception:
+            pass
+        return display
+
+    def get_list_filter(self, request):
+        filters = list(self.list_filter)
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if intake_session_enabled():
+                filters.append(StudentManagementSessionFilter)
+        except Exception:
+            pass
+        return filters
     search_fields = [
         "student__name",
         "student__email",
@@ -389,6 +443,21 @@ class StudentManagementAdmin(admin.ModelAdmin):
         base = reverse("admin:institute_studentmanagement_changelist")
         q = urlencode({"institute__id__exact": str(inst.pk)})
         return format_html('<a href="{}?{}">{}</a>', base, q, label)
+
+    @admin.display(description="Intake session")
+    def intake_session(self, obj):
+        try:
+            from institute.intake_service import intake_display_for_user
+
+            if not obj.student_id:
+                return "—"
+            info = intake_display_for_user(obj.student)
+            if not info.get("session"):
+                return "—"
+            status = info.get("status_label") or info.get("status") or ""
+            return f"{info['session']} · {status}".strip(" ·")
+        except Exception:
+            return "—"
 
     @admin.display(description="Student name", ordering="student__name")
     def student_name(self, obj):
@@ -593,3 +662,47 @@ class InstituteTieUpOrderAdmin(admin.ModelAdmin):
 
 admin.site.register(InstituteDiscountCoupon, InstituteDiscountCouponAdmin)
 admin.site.register(InstituteTieUpOrder, InstituteTieUpOrderAdmin)
+
+
+class AcademicSessionAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "start_date", "end_date", "is_current", "is_active")
+    list_filter = ("is_current", "is_active")
+    search_fields = ("code", "name")
+    readonly_fields = ("created", "modified")
+
+
+class StudentIntakeAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "student",
+        "academic_session",
+        "class_label",
+        "education_audience",
+        "status",
+        "institute",
+    )
+    list_filter = ("academic_session", "status", "education_audience")
+    search_fields = ("student__name", "student__email", "class_label", "school_name")
+    readonly_fields = ("created", "modified")
+    raw_id_fields = ("student", "institute", "student_management", "class_and_section")
+
+
+class PsychometricAttemptAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "user",
+        "academic_session",
+        "test_key",
+        "attempt_number",
+        "is_completed",
+        "completed_at",
+    )
+    list_filter = ("academic_session", "is_completed", "test_key")
+    search_fields = ("user__name", "user__email", "test_key", "test_label")
+    readonly_fields = ("created", "modified")
+    raw_id_fields = ("user", "intake")
+
+
+admin.site.register(AcademicSession, AcademicSessionAdmin)
+admin.site.register(StudentIntake, StudentIntakeAdmin)
+admin.site.register(PsychometricAttempt, PsychometricAttemptAdmin)

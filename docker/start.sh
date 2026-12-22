@@ -3,9 +3,10 @@ set -e
 # Central logs dir (bind-mounted in Docker to host LOG_PATH for debugging)
 LOG_DIR="${LOG_PATH:-/app/logs}"
 mkdir -p "$LOG_DIR"
-# Collect static files into mounted volume for nginx to serve
+# Collect static into the mounted volume for nginx. No --clear: wiping
+# STATIC_ROOT on every start deletes thousands of files then recopies them.
 echo "[start] Running collectstatic..."
-python manage.py collectstatic --noinput --clear
+python manage.py collectstatic --noinput
 echo "[start] collectstatic OK."
 
 # Optimal Gunicorn: gthread for I/O, keepalive for nginx; access/error logs to central folder

@@ -138,6 +138,17 @@
                     {% if cas and cas.stream %} · {{ cas.stream }}{% endif %}
                     {% if _adv %} · Advisor: {{ _adv }}{% endif %}
                   </div>
+                  {% if ttv2_students_role is defined and ttv2_students_role in ('marketing_group', 'institute_group') and sm.institute %}
+                  <div class="ttv2-student-school">{{ sm.institute.name }}</div>
+                  {% endif %}
+                  {% if sm.display_intake_label() %}
+                  <div class="ttv2-student-session">
+                    <span class="ttv2-session-chip{% if sm.display_intake_status() and 'Previous' in sm.display_intake_status() %} ttv2-session-chip--previous{% endif %}">{{ sm.display_intake_label() }}</span>
+                    {% if sm.display_intake_status() %}
+                    <span class="ttv2-session-status">{{ sm.display_intake_status() }}</span>
+                    {% endif %}
+                  </div>
+                  {% endif %}
                 </div>
               </div>
               <div class="ttv2-student-info-lines">

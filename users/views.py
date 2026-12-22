@@ -895,6 +895,8 @@ class ParentsDashboardView(TemplateView):
                         "class_display": "—",
                         "grade_label": bucket_label,
                         "grade_bucket": bucket_key,
+                        "session_display": "",
+                        "session_status": "",
                     }
                 students_dashboard_payload.append(basic)
                 if basic.get("id"):
@@ -2116,12 +2118,83 @@ def get_dashboard_url_for_user(request, user, *, apply_mobile_gate=True):
             return reverse("loan_desk:dashboard")
         elif ut == choices.UserType.STUDENT:
             dest = _compute_student_destination(user)
+            try:
+                from institute.intake_service import student_needs_intake_confirmation
+
+                if student_needs_intake_confirmation(user):
+                    return reverse("users:confirm_intake")
+            except Exception:
+                pass
             if apply_mobile_gate and request is not None:
                 return _apply_institute_student_mobile_gate(request, user, dest)
             return dest
     except Exception:
         pass
     return reverse("users:userdashboard")
+
+
+@method_decorator(login_required(login_url=reverse_lazy("users:login")), name="dispatch")
+class ConfirmIntakeView(TemplateView):
+    """Ask a student to confirm current session, class, and school after login."""
+
+    template_name = "template20/user/confirm_intake.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if getattr(request.user, "user_type", None) != choices.UserType.STUDENT:
+            return redirect(get_dashboard_url_for_user(request, request.user, apply_mobile_gate=False))
+        from institute.intake_service import student_needs_intake_confirmation
+
+        if request.method == "GET" and not student_needs_intake_confirmation(request.user):
+            return redirect(get_dashboard_url_for_user(request, request.user))
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        from institute.intake_service import (
+            current_intake_for_user,
+            ensure_session_for_date,
+            latest_intake_for_user,
+        )
+        from institute.models import AcademicSession
+        from institute.session_utils import current_session_code
+
+        ctx = super().get_context_data(**kwargs)
+        user = self.request.user
+        ensure_session_for_date()
+        intake = current_intake_for_user(user) or latest_intake_for_user(user)
+        ctx["sessions"] = AcademicSession.objects.filter(is_active=True).order_by("-code")
+        ctx["current_session_code"] = current_session_code()
+        ctx["class_label"] = (
+            (getattr(intake, "class_label", None) or "")
+            or user.get_display_class_label()
+            or ""
+        )
+        ctx["school_name"] = user.get_display_school_name() or ""
+        ctx["class_choices"] = [str(n) for n in range(6, 13)]
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        from institute.intake_service import confirm_student_intake
+
+        session_code = (request.POST.get("session_code") or "").strip()
+        class_label = (request.POST.get("class_label") or "").strip()
+        school_name = (request.POST.get("school_name") or "").strip()
+        if not session_code or not class_label:
+            messages.error(request, "Select the current session and class.")
+            return redirect("users:confirm_intake")
+        if class_label.isdigit():
+            class_label = f"Class {class_label}"
+        try:
+            confirm_student_intake(
+                request.user,
+                session_code=session_code,
+                class_label=class_label,
+                school_name=school_name,
+            )
+        except Exception:
+            messages.error(request, "Could not save the current session and class.")
+            return redirect("users:confirm_intake")
+        messages.success(request, "Current session and class updated.")
+        return redirect(get_dashboard_url_for_user(request, request.user))
 
 
 def _apply_institute_student_mobile_gate(request, user, desired_redirect):
@@ -3734,6 +3807,14 @@ class UserDashboard(TemplateView):
             choices.UserType.PARENT,
         ):
             return redirect(get_dashboard_url_for_user(request, user))
+        if user.is_authenticated and user.user_type == choices.UserType.STUDENT:
+            try:
+                from institute.intake_service import student_needs_intake_confirmation
+
+                if student_needs_intake_confirmation(user):
+                    return redirect("users:confirm_intake")
+            except Exception:
+                pass
         return super().dispatch(request, *args, **kwargs)
 
     def html_head(self):

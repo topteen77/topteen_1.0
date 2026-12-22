@@ -1,3 +1,4 @@
+{% include "template_v2/includes/unassigned_students_boot.html" %}
 <script>
   // Marketing group: boot hooks after AJAX inject
   (function(){
@@ -245,6 +246,11 @@
       } catch (e) {}
       try { window.ttv2InitMktgFilterDrawer(); } catch (e4) {}
       try { window.ttv2InitMktgRowCsvUploadModals(); } catch (e5) {}
+      try {
+        if (typeof window.ttv2InitUnassignedStudents === 'function') {
+          window.ttv2InitUnassignedStudents();
+        }
+      } catch (eUnassigned) {}
       // Students tab: SSR only has counts/filters; rows load via data_type=students (same as institute v2).
       try {
         var host = document.getElementById('ttv2AjaxContent');

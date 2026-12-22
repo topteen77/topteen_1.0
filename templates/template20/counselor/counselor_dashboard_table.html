@@ -6,6 +6,9 @@
       <tr>
         <th scope="col">S.No.</th>
         <th scope="col">Class</th>
+        {% if intake_sessions is defined and intake_sessions %}
+        <th scope="col">Intake session</th>
+        {% endif %}
         <th scope="col">Name</th>
         <th scope="col">Email</th>
         <th scope="col">Contact</th>
@@ -26,6 +29,18 @@
             {% endif %}
           </td>
           <td>{{ stu_info.student.class_and_section.class_and_section }}</td>
+          {% if intake_sessions is defined and intake_sessions %}
+          <td>
+            {% if stu_info.student.display_intake_label() %}
+              {{ stu_info.student.display_intake_label() }}
+              {% if stu_info.student.display_intake_status() %}
+                <span class="text-muted">{{ stu_info.student.display_intake_status() }}</span>
+              {% endif %}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          {% endif %}
           <td>{{ stu_info.student.student.name }}</td>
           <td>{{ stu_info.student.student.email }}</td>
           <td>{{ stu_info.student.student.mobile }}</td>

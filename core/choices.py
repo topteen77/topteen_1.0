@@ -303,12 +303,14 @@ class PaymentObjectType(object):
     COUNSELOR=30
     INSTITUTE_TIEUP=40
     LLM_TOKEN_PACKAGE=50
+    COUNSELOR_TOOLKIT=60
     CHOICES=(
         (PYSCHOMETRICTESTDETAIL,"PsychometricTestDetail"),
         (SKILLLABCOURSE,"Skilllabcourse"),
         (COUNSELOR,"Counselor"),
         (INSTITUTE_TIEUP,"Institute Tie-Up"),
         (LLM_TOKEN_PACKAGE,"LLM Token Package"),
+        (COUNSELOR_TOOLKIT,"Counselor Toolkit"),
     )
 
 

@@ -632,6 +632,29 @@ def get_class_and_sections_by_role(user, students_queryset):
     return class_and_sections
 
 
+def _counselor_intake_sessions_for_filter():
+    try:
+        from institute.models import AcademicSession
+        from institute.session_utils import intake_session_enabled
+
+        if not intake_session_enabled():
+            return []
+        return list(AcademicSession.objects.filter(is_active=True).order_by("-code"))
+    except Exception:
+        return []
+
+
+def _counselor_current_intake_session_for_filter():
+    try:
+        from institute.session_utils import current_session_code, intake_session_enabled
+
+        if not intake_session_enabled():
+            return ""
+        return current_session_code()
+    except Exception:
+        return ""
+
+
 def apply_student_filters(students_data, request, results_data=None):
     """
     Centralized function to apply common filters to student data.
@@ -649,6 +672,7 @@ def apply_student_filters(students_data, request, results_data=None):
     # Get filter parameters from request
     class_filter = request.GET.get('class_and_section', '').strip()
     name_filter = request.GET.get('student_name', '').strip()
+    session_filter = request.GET.get('intake_session', '').strip()
     test_taken_filter = request.GET.get('test_taken', '').strip()
     counselor_assigned = request.GET.get("counselor_assigned", "").strip().lower()
     institute_name = request.GET.get("institute_name", "").strip()
@@ -660,6 +684,18 @@ def apply_student_filters(students_data, request, results_data=None):
 
         if institute_name:
             queryset = queryset.filter(institute__name__icontains=institute_name)
+
+        try:
+            from institute.session_utils import current_session_code, intake_session_enabled
+
+            if intake_session_enabled():
+                selected_session = session_filter or current_session_code()
+                if selected_session and selected_session != "all":
+                    queryset = queryset.filter(
+                        student__intakes__academic_session__code=selected_session
+                    ).distinct()
+        except Exception:
+            pass
 
         # Apply class filter
         # Support both:
@@ -1957,6 +1993,17 @@ def CounselorCoursepayment(request):
         'certification_heading': "Certification & Career Advancement",
         'certification_intro': "Every student has unique emotional strengths and growth areas-our assessment reveals all six and gives clear steps to improve.",
         'refund_heading': "No Refund Policy",
+        'toolkit_offer_eyebrow': "Complimentary Offer",
+        'toolkit_offer_heading': "EXCLUSIVE BONUS: COMPLIMENTARY ACCESS TO THE TOPTEEN COUNSELLOR'S TOOLKIT",
+        'toolkit_offer_tagline': "Go Beyond Learning. Be Equipped to Practise.",
+        'toolkit_offer_body': (
+            "Enrol in the TopTeen Career Counsellor Course and receive complimentary premium access "
+            "to the Counsellor's Toolkit – a comprehensive collection of professional counselling "
+            "frameworks, psychometric assessment guides, career exploration resources, practical "
+            "worksheets and ready-to-use tools to put your learning into practice."
+        ),
+        'toolkit_offer_edge': "Your Course. Your Toolkit. Your Professional Edge.",
+        'toolkit_offer_free': "Included Free with Course Enrolment.",
         'faq_heading': "Got Questions? We've Got Answers!",
         'features': [
             {'title': 'Expert-Designed Curriculum', 'description': 'Created by experienced career counselling professionals using proven, real-world methods that deliver results.', 'icon': 'c-program-icon1.png'},
@@ -2009,6 +2056,119 @@ def CounselorCoursepayment(request):
         else:
             counselor_course_video_embed_url = counselor_course_video_url
 
+    # Toolkit pricing for all visitors: if a limited-time coupon is active in the
+    # current offer window, show offer price + strike MRP; otherwise MRP only.
+    toolkit_offer = {}
+    toolkit_mrp_fmt = ""
+    toolkit_price_fmt = ""
+    toolkit_savings_fmt = ""
+    toolkit_offer_price_fmt = ""
+    toolkit_offer_phase = ""
+    toolkit_offer_headline = ""
+    toolkit_is_discounted = False
+    toolkit_has_limited_coupon = False
+    toolkit_buy_url = reverse("counselor:toolkit_buy")
+    try:
+        from counselor.toolkit_offers import resolve_checkout
+        from counselor.models import CounselorToolkitSettings
+
+        toolkit_offer = resolve_checkout(
+            CounselorToolkitSettings.load(),
+            auto_apply=False,
+        ) or {}
+        toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or ""
+        toolkit_offer_price_fmt = toolkit_offer.get("offer_price_fmt") or ""
+        toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or ""
+        toolkit_offer_phase = toolkit_offer.get("phase") or ""
+        toolkit_offer_headline = toolkit_offer.get("headline") or ""
+        _mrp = int(toolkit_offer.get("mrp") or 0)
+        _offer = int(toolkit_offer.get("offer_price") or _mrp or 0)
+        _active_coupon = (toolkit_offer.get("active_coupon") or "").strip()
+        toolkit_has_limited_coupon = bool(
+            _active_coupon and _mrp and _offer and _offer < _mrp
+        )
+        if toolkit_has_limited_coupon:
+            # Apply limited coupon for display to every visitor.
+            toolkit_price_fmt = toolkit_offer_price_fmt or "{:,}".format(_offer)
+            toolkit_is_discounted = True
+            toolkit_savings_fmt = "{:,}".format(max(0, _mrp - _offer))
+        else:
+            toolkit_price_fmt = toolkit_mrp_fmt
+            toolkit_is_discounted = False
+    except Exception:
+        toolkit_offer = {}
+        toolkit_has_limited_coupon = False
+
+    curriculum_url = reverse("counselor:counselor_course_detail")
+
+    # Public marketing preview of toolkit chapters (titles only; no PDF access).
+    toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+    try:
+        from counselor.toolkit import build_toolkit_index
+
+        outline = build_toolkit_index() or {}
+        preview_sections = []
+        for section in outline.get("sections") or []:
+            items = []
+            for unit in section.get("learning_units") or section.get("bundles") or []:
+                chapter = unit.get("chapter")
+                if chapter is not None:
+                    items.append(
+                        {
+                            "title": getattr(chapter, "title", "") or "",
+                            "code": getattr(chapter, "resource_code", "") or "",
+                            "kind": "reading",
+                        }
+                    )
+                for exercise in unit.get("exercises") or []:
+                    items.append(
+                        {
+                            "title": getattr(exercise, "title", "") or "",
+                            "code": getattr(exercise, "resource_code", "") or "",
+                            "kind": "exercise",
+                        }
+                    )
+                for other in unit.get("others") or []:
+                    items.append(
+                        {
+                            "title": getattr(other, "title", "") or "",
+                            "code": getattr(other, "resource_code", "") or "",
+                            "kind": "other",
+                        }
+                    )
+            if not items:
+                for resource in section.get("resources") or []:
+                    kind = getattr(resource, "content_kind", "") or "other"
+                    if kind == "questionnaire":
+                        kind = "exercise"
+                    elif kind == "reading":
+                        kind = "reading"
+                    else:
+                        kind = "other"
+                    items.append(
+                        {
+                            "title": getattr(resource, "title", "") or "",
+                            "code": getattr(resource, "resource_code", "") or "",
+                            "kind": kind,
+                        }
+                    )
+            preview_sections.append(
+                {
+                    "title": section.get("title") or "",
+                    "objective": (section.get("objective") or "").strip(),
+                    "count": section.get("count") or len(items),
+                    # Avoid key name "items" — Jinja treats dict.items as the method.
+                    "entries": items,
+                }
+            )
+        toolkit_index = {
+            "sections": preview_sections,
+            "resource_count": outline.get("resource_count") or 0,
+            "category_count": outline.get("category_count") or len(preview_sections),
+        }
+    except Exception:
+        toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+
     context = {
         'key': settings.RAZORPAY_API_KEY,
         'payment': razorpay_order,
@@ -2035,6 +2195,18 @@ def CounselorCoursepayment(request):
         'counselor_course_video_embed_url': counselor_course_video_embed_url,
         'counselor_course_video_thumbnail_url': counselor_course_video_thumbnail_url,
         'counselor_course_video_yt_id': counselor_course_video_yt_id,
+        'toolkit_offer': toolkit_offer,
+        'toolkit_mrp_fmt': toolkit_mrp_fmt,
+        'toolkit_price_fmt': toolkit_price_fmt,
+        'toolkit_offer_price_fmt': toolkit_offer_price_fmt,
+        'toolkit_savings_fmt': toolkit_savings_fmt,
+        'toolkit_offer_phase': toolkit_offer_phase,
+        'toolkit_offer_headline': toolkit_offer_headline,
+        'toolkit_is_discounted': toolkit_is_discounted,
+        'toolkit_has_limited_coupon': toolkit_has_limited_coupon,
+        'toolkit_buy_url': toolkit_buy_url,
+        'toolkit_index': toolkit_index,
+        'curriculum_url': curriculum_url,
         'breadcrumb': get_breadcrumb([
             {'text': 'Home', 'url': reverse('core:home')},
             {'text': 'Career Counseling Course', 'url': ''},
@@ -2613,6 +2785,44 @@ def CounselorDashboard(request, coun_id=None, initial_view=None):
                         "counselor:view_certificate", args=[coun_id]
                     )
 
+    has_toolkit_access = False
+    toolkit_price_fmt = ""
+    toolkit_mrp_fmt = ""
+    toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+    try:
+        from counselor.toolkit import toolkit_access_for_user, build_toolkit_index
+        from counselor.toolkit_offers import resolve_checkout
+        from counselor.models import CounselorToolkitSettings
+
+        for u in _dashboard_course_users:
+            ok, _via = toolkit_access_for_user(u)
+            if ok:
+                has_toolkit_access = True
+                break
+        outline = build_toolkit_index()
+        toolkit_index = {
+            "sections": [
+                {
+                    "id": section["id"],
+                    "title": section["title"],
+                    "count": section["count"],
+                }
+                for section in outline.get("sections") or []
+            ],
+            "resource_count": outline.get("resource_count") or 0,
+            "category_count": outline.get("category_count") or 0,
+        }
+        if not has_toolkit_access:
+            offer = resolve_checkout(
+                CounselorToolkitSettings.load(),
+                applied_code="",
+                auto_apply=False,
+            )
+            toolkit_price_fmt = offer.get("charge_fmt") or ""
+            toolkit_mrp_fmt = offer.get("mrp_fmt") or ""
+    except Exception:
+        has_toolkit_access = False
+
     # Initialize lightweight context for initial page load
     context = {
         'counselors': counselor,
@@ -2623,6 +2833,8 @@ def CounselorDashboard(request, coun_id=None, initial_view=None):
         'class_and_sections': class_and_sections,
         'class_counts': class_counts,
         'unique_streams': unique_streams,
+        'intake_sessions': _counselor_intake_sessions_for_filter(),
+        'current_intake_session': _counselor_current_intake_session_for_filter(),
         'total_is_followed_up_count': total_is_followed_up_count,
         'students_count': students_to_display.count() if hasattr(students_to_display, 'count') else len(students_to_display),
         'key': settings.RAZORPAY_API_KEY,
@@ -2636,6 +2848,11 @@ def CounselorDashboard(request, coun_id=None, initial_view=None):
         'counselor_course_cta': counselor_course_cta,
         'counselor_course_progress_pct': counselor_course_progress_pct,
         'counselor_course_certificate_url': counselor_course_certificate_url,
+        'has_toolkit_access': has_toolkit_access,
+        'toolkit_url': reverse('counselor:toolkit', args=[coun_id]),
+        'toolkit_price_fmt': toolkit_price_fmt,
+        'toolkit_mrp_fmt': toolkit_mrp_fmt,
+        'toolkit_index': toolkit_index,
     }
 
     # New assigned students: derive from notifications emitted by institute assignment.
@@ -3593,6 +3810,8 @@ def _get_counselor_student_table_ajax(request, counselor, coun_id):
         'class_and_sections': class_and_sections,
         'class_counts': class_counts,
         'unique_streams': unique_streams,
+        'intake_sessions': _counselor_intake_sessions_for_filter(),
+        'current_intake_session': _counselor_current_intake_session_for_filter(),
         'coun_id': coun_id,
         'follow_up_data': {},
         'merged_data': [],
@@ -3602,6 +3821,17 @@ def _get_counselor_student_table_ajax(request, counselor, coun_id):
         'ttv2_followup_save_url': reverse("counselor:save_follow_up", args=[coun_id]),
         'ttv2_students_role': 'counselor',
     }
+    try:
+        from institute.intake_service import attach_intake_display
+        from institute.session_utils import intake_session_enabled
+
+        if intake_session_enabled():
+            attach_intake_display(
+                context.get("students") or [],
+                (request.GET.get("intake_session") or "").strip() or None,
+            )
+    except Exception:
+        pass
     
     if template_version == "v2":
         display = (request.GET.get("display") or "").strip().lower() or "cards"
@@ -4294,11 +4524,55 @@ class CounselorEnrolledCoursesListView(View):
                 }
             )
 
+        # Standalone toolkit buy CTA when course/toolkit is not unlocked yet.
+        has_toolkit_access = False
+        toolkit_price_fmt = ""
+        toolkit_mrp_fmt = ""
+        toolkit_index = {"sections": [], "resource_count": 0, "category_count": 0}
+        try:
+            from counselor.toolkit import toolkit_access_for_user, build_toolkit_index
+            from counselor.toolkit_offers import resolve_checkout
+            from counselor.models import CounselorToolkitSettings
+
+            for u in users:
+                ok, _via = toolkit_access_for_user(u)
+                if ok:
+                    has_toolkit_access = True
+                    break
+            outline = build_toolkit_index()
+            toolkit_index = {
+                "sections": [
+                    {
+                        "id": section["id"],
+                        "title": section["title"],
+                        "count": section["count"],
+                    }
+                    for section in outline.get("sections") or []
+                ],
+                "resource_count": outline.get("resource_count") or 0,
+                "category_count": outline.get("category_count") or 0,
+            }
+            if not has_toolkit_access:
+                offer = resolve_checkout(
+                    CounselorToolkitSettings.load(),
+                    applied_code="",
+                    auto_apply=False,
+                )
+                toolkit_price_fmt = offer.get("charge_fmt") or ""
+                toolkit_mrp_fmt = offer.get("mrp_fmt") or ""
+        except Exception:
+            has_toolkit_access = False
+
         ctx = {
             "coun_id": counselor_id,
             "counselor": counselor,
             "counselor_institute": counselor.counselor_admin,
             "enrolled_courses": enrolled_cards,
+            "has_toolkit_access": has_toolkit_access,
+            "toolkit_url": reverse("counselor:toolkit", args=[counselor_id]),
+            "toolkit_price_fmt": toolkit_price_fmt,
+            "toolkit_mrp_fmt": toolkit_mrp_fmt,
+            "toolkit_index": toolkit_index,
         }
 
         # Unified v2 shell loads content via AJAX (?ttv2_partial=1). In that mode we must return
@@ -5895,6 +6169,50 @@ class CounselorLoginView(TemplateView):
                 self.request,
                 user_types=[choices.UserType.COUNSELOR],
             ))
+            # Official paid + unpaid demo counselor cards.
+            try:
+                from demo_data.demo_dataset import (
+                    DEMO_COUNSELOR_EMAIL,
+                    DEMO_COUNSELOR_UNPAID_EMAIL,
+                )
+                from django.core.signing import Signer
+                from users.models import User
+
+                signer = Signer()
+                cards = []
+                specs = (
+                    (DEMO_COUNSELOR_EMAIL, "Demo Counselor (Paid)", "Paid · course + toolkit"),
+                    (DEMO_COUNSELOR_UNPAID_EMAIL, "Demo Counselor (Unpaid)", "Unpaid · locked toolkit"),
+                )
+                for email, fallback_name, role_label in specs:
+                    user = (
+                        User.objects.filter(
+                            email=email,
+                            is_demo_account=True,
+                            is_active=True,
+                            user_type=choices.UserType.COUNSELOR,
+                        )
+                        .order_by("id")
+                        .first()
+                    )
+                    if not user:
+                        continue
+                    cards.append(
+                        {
+                            "token": signer.sign_object({"demo_user_id": user.pk}),
+                            "name": user.name or fallback_name,
+                            "role_label": role_label,
+                            "student_class": "",
+                        }
+                    )
+                if cards:
+                    context["demo_accounts"] = cards
+            except Exception:
+                pass
+            context["demo_section_title"] = "Demo counselor accounts"
+            context["demo_section_subtitle"] = (
+                "Paid = course enrolled + toolkit unlocked. Unpaid = locked toolkit buy page. Click a card to log in."
+            )
         else:
             context.update(empty_demo_login_context())
         return context

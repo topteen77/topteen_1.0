@@ -1,0 +1,57 @@
+{% set _kind = (resource.content_kind or 'reading')|lower %}
+{% set _fmt = (resource.format_label or 'PDF')|lower %}
+{% if _kind == 'questionnaire' or 'questionnaire' in _fmt or 'worksheet' in _fmt or 'form' in _fmt %}
+  {% set _ico = 'bx-edit-alt' %}
+  {% set _tone = 'worksheet' %}
+  {% set _kind_label = 'Questionnaire' %}
+{% elif _kind == 'reading' or 'reading' in _fmt or 'guide' in _fmt or 'handbook' in _fmt %}
+  {% set _ico = 'bx-book-reader' %}
+  {% set _tone = 'guide' %}
+  {% set _kind_label = 'Reading' %}
+{% elif 'activity' in _fmt or 'kit' in _fmt %}
+  {% set _ico = 'bx-joystick' %}
+  {% set _tone = 'activity' %}
+  {% set _kind_label = resource.content_kind_label or 'Activity' %}
+{% elif 'framework' in _fmt or 'plan' in _fmt %}
+  {% set _ico = 'bx-sitemap' %}
+  {% set _tone = 'framework' %}
+  {% set _kind_label = resource.content_kind_label or 'Framework' %}
+{% else %}
+  {% set _ico = 'bx-file' %}
+  {% set _tone = 'pdf' %}
+  {% set _kind_label = resource.content_kind_label or 'PDF' %}
+{% endif %}
+
+<article class="toolkit-res-card"
+         {% if not toolkit_row_nested|default(false) %}data-toolkit-row{% endif %}
+         data-toolkit-kind="{{ _kind }}"
+         data-toolkit-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} {{ resource.audience }} {{ resource.format_label }} {{ _kind_label }}">
+  <div class="toolkit-res-card__top">
+    <span class="toolkit-res-card__icon toolkit-res-card__icon--{{ _tone }}" aria-hidden="true">
+      <i class="bx {{ _ico }}"></i>
+    </span>
+    <span class="toolkit-res-card__code">{{ resource.resource_code or "—" }}</span>
+  </div>
+  <h3 class="toolkit-res-card__title">{{ resource.title }}</h3>
+  <div class="toolkit-res-card__meta">
+    <span class="toolkit-res-card__kind toolkit-res-card__kind--{{ _kind }}">
+      <i class="bx {{ _ico }}" aria-hidden="true"></i>{{ _kind_label }}
+    </span>
+    <span><i class="bx bx-group" aria-hidden="true"></i>{{ resource.audience or "Counsellors" }}</span>
+    <span><i class="bx bx-purchase-tag" aria-hidden="true"></i>{{ resource.format_label or "PDF" }}</span>
+    <span><i class="bx bx-hdd" aria-hidden="true"></i>{{ resource.file_size_label }}</span>
+  </div>
+  <div class="toolkit-res-card__actions">
+    <button type="button"
+            class="toolkit-btn toolkit-btn--ghost"
+            data-toolkit-preview
+            data-toolkit-src="{{ url('counselor:toolkit_file', args=[resource.id]) }}?inline=1"
+            data-toolkit-title="{{ resource.title }}">
+      <i class="bx bx-show" aria-hidden="true"></i> Preview
+    </button>
+    <a class="toolkit-btn toolkit-btn--primary"
+       href="{{ url('counselor:toolkit_file', args=[resource.id]) }}">
+      <i class="bx bx-download" aria-hidden="true"></i> Download
+    </a>
+  </div>
+</article>

@@ -300,6 +300,29 @@ def _normalize_class_and_section_value(value):
     return value or None
 
 
+def _intake_sessions_for_filter():
+    try:
+        from institute.models import AcademicSession
+        from institute.session_utils import intake_session_enabled
+
+        if not intake_session_enabled():
+            return []
+        return list(AcademicSession.objects.filter(is_active=True).order_by("-code"))
+    except Exception:
+        return []
+
+
+def _current_intake_session_for_filter():
+    try:
+        from institute.session_utils import current_session_code, intake_session_enabled
+
+        if not intake_session_enabled():
+            return ""
+        return current_session_code()
+    except Exception:
+        return ""
+
+
 def _resolve_class_and_section(class_section, stream=None):
     """
     Reuse the first matching ClassAndSection when legacy duplicate rows already
@@ -1475,6 +1498,19 @@ def apply_student_table_display_enrichment(request, ctx):
             if student_user:
                 results_data[student_user] = rd
         ctx["results_data"] = results_data
+    except Exception:
+        pass
+    try:
+        from institute.intake_service import attach_intake_display
+        from institute.session_utils import intake_session_enabled
+
+        if intake_session_enabled():
+            selected = (request.GET.get("intake_session") or "").strip()
+            attach_intake_display(ctx.get("students") or [], selected or None)
+            ctx["intake_sessions"] = ctx.get("intake_sessions") or _intake_sessions_for_filter()
+            ctx["current_intake_session"] = (
+                ctx.get("current_intake_session") or _current_intake_session_for_filter()
+            )
     except Exception:
         pass
 
@@ -3401,6 +3437,9 @@ class MarketingGroupDashboardView(TemplateView):
                 request.user, sm_scope
             )
             ctx["unique_streams"] = get_unique_streams_by_role(request.user, sm_scope)
+            ctx["intake_sessions"] = _intake_sessions_for_filter()
+            ctx["current_intake_session"] = _current_intake_session_for_filter()
+            ctx["institute"] = _resolve_dashboard_institute_from_request(request)
         if ctx["ttv2_page"] == "credits":
             group_admin = request.user
             _scoped_cr = (
@@ -4310,6 +4349,9 @@ class InstituteGroupDashboardView(TemplateView):
                 request.user, sm_scope
             )
             ctx["unique_streams"] = get_unique_streams_by_role(request.user, sm_scope)
+            ctx["intake_sessions"] = _intake_sessions_for_filter()
+            ctx["current_intake_session"] = _current_intake_session_for_filter()
+            ctx["institute"] = _resolve_dashboard_institute_from_request(request)
         from institute.tieup_billing import attach_group_tieup_payment_ctx
 
         status_filter = None
@@ -5421,6 +5463,8 @@ class InstituteDashboardView(TemplateView):
                             "email": getattr(u, "email", None) or "",
                             "class": getattr(cas, "class_and_section", None) or "",
                             "stream": getattr(cas, "stream", None) or "",
+                            "session": sm.display_intake_label() if hasattr(sm, "display_intake_label") else "",
+                            "session_status": sm.display_intake_status() if hasattr(sm, "display_intake_status") else "",
                         }
                     )
                 ttv2_unassigned_rows = unassigned_rows
@@ -5580,6 +5624,8 @@ class InstituteDashboardView(TemplateView):
         ctx["institute"]=institute
         ctx["can_edit_seat_capacity"] = user_can_edit_institute_seat_capacity(request.user, institute)
         ctx["class_and_sections"]=class_and_sections
+        ctx["intake_sessions"] = _intake_sessions_for_filter()
+        ctx["current_intake_session"] = _current_intake_session_for_filter()
         ctx["ttv2_dashboard_body_role"] = "institute"
         if institute:
             from institute.psychometric_packages import (
@@ -7529,6 +7575,8 @@ class InstituteDashboardView(TemplateView):
             "class_and_sections": class_and_sections,
             "class_counts": class_counts,
             "unique_streams": unique_streams,
+            "intake_sessions": _intake_sessions_for_filter(),
+            "current_intake_session": _current_intake_session_for_filter(),
             "results_data": results_data,
             "stu": stu_value,
             "institute": institute,
@@ -7565,6 +7613,8 @@ class InstituteDashboardView(TemplateView):
                 student.save()
                 stu_manage=StudentManagement(institute=institute,student=student,class_and_section=cas)
                 stu_manage.save()
+                from institute.intake_service import record_uploaded_student
+                record_uploaded_student(stu_manage)
                 from institute.psychometric_packages import maybe_assign_package_from_post
                 maybe_assign_package_from_post(request, institute, student)
                 update_student_data.delay(institute.id,institute.name)
@@ -7995,6 +8045,8 @@ class InstituteStudentCreateView(TemplateView):
                 student=User.create_user(**user_dict)
                 stu_manage=StudentManagement(institute=institute,student=student,class_and_section=cas)
                 stu_manage.save()
+                from institute.intake_service import record_uploaded_student
+                record_uploaded_student(stu_manage)
                 from institute.psychometric_packages import maybe_assign_package_from_post
                 maybe_assign_package_from_post(request, institute, student)
                 update_student_data.delay(institute.id,institute.name)
@@ -8172,6 +8224,8 @@ class InstituteCsvStudentCreateView(TemplateView):
                 class_and_section=cas,
             )
             stu_manage.save()
+            from institute.intake_service import record_uploaded_student
+            record_uploaded_student(stu_manage)
             from institute.psychometric_packages import try_assign_package_code
             ok_pkg, pkg_msg = try_assign_package_code(
                 institute, student, row.get("package_code") or "", assigned_by=request.user
@@ -8183,6 +8237,9 @@ class InstituteCsvStudentCreateView(TemplateView):
                 stu_manage.id, row["email"], password, institute.name, logo_url
             )
             imported_ok += 1
+        from institute.intake_service import record_existing_upload_row
+        for row in plan.get("already") or []:
+            record_existing_upload_row(row, institute)
         if imported_ok:
             update_student_data.delay(institute.id, institute.name)
 
@@ -8373,6 +8430,8 @@ class InstitutePostMatricCsvStudentCreateView(TemplateView):
                 class_and_section=cas,
             )
             stu_manage.save()
+            from institute.intake_service import record_uploaded_student
+            record_uploaded_student(stu_manage)
             from institute.psychometric_packages import try_assign_package_code
             ok_pkg, pkg_msg = try_assign_package_code(
                 institute, student, row.get("package_code") or "", assigned_by=request.user
@@ -8384,6 +8443,9 @@ class InstitutePostMatricCsvStudentCreateView(TemplateView):
                 stu_manage.id, row["email"], password, institute.name, logo_url
             )
             imported_ok += 1
+        from institute.intake_service import record_existing_upload_row
+        for row in plan.get("already") or []:
+            record_existing_upload_row(row, institute)
         if imported_ok:
             update_student_data.delay(institute.id, institute.name)
 
@@ -8434,6 +8496,8 @@ class InstituteStudentUpdateView(TemplateView):
                 cas=get_object_or_404(ClassAndSection,id=upd_class)
                 stu.class_and_section=cas
                 stu.save()
+                from institute.intake_service import record_uploaded_student
+                record_uploaded_student(stu)
             user.save()
         else:
             if upd_exist:

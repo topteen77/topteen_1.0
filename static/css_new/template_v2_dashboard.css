@@ -3449,20 +3449,24 @@ body.ttv2-shell .ttv2-sp-filterrow{
   gap: 10px;
   align-items: center;
 }
-/* Match screenshot: keep filters in one row; on small screens scroll horizontally */
+/* Keep filter labels readable; wrap instead of shrinking selects to a chevron. */
 @media (min-width: 992px){
   body.ttv2-shell .ttv2-sp-filterrow{
-    flex-wrap: nowrap;
-    overflow: hidden;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   body.ttv2-shell .ttv2-sp-filterrow .ttv2-sp-search--inline{
-    flex: 1.35 1 0;
-    min-width: 260px;
+    flex: 1.35 1 220px;
+    min-width: 220px;
     margin-bottom: 0;
   }
   body.ttv2-shell .ttv2-sp-filterrow .form-control.custom-input{
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 1 1 150px;
+    min-width: 150px;
+  }
+  body.ttv2-shell .ttv2-sp-filterrow #intake_session{
+    flex: 1 1 200px;
+    min-width: 200px;
   }
   body.ttv2-shell .ttv2-sp-filterrow .ttv2-sp-reset-icon{
     flex: 0 0 auto;
@@ -4084,6 +4088,55 @@ body.ttv2-shell .ttv2-student-meta{
   font-size: 11px;
   color: var(--c-text3, var(--ttv2-muted));
   line-height: 1.35;
+}
+body.ttv2-shell .ttv2-student-session{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+body.ttv2-shell .ttv2-session-chip{
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+body.ttv2-shell .ttv2-session-status{
+  font-size: 11px;
+  color: var(--c-text3, var(--ttv2-muted));
+}
+body.ttv2-shell .ttv2-session-chip--previous{
+  background: #fff7ed;
+  color: #9a3412;
+}
+body.ttv2-shell .ttv2-student-school{
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--c-text2, #334155);
+}
+body.ttv2-shell .ttv2-student-scope{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--c-text2, #334155);
+}
+body.ttv2-shell .ttv2-student-scope-label{
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-text3, #64748b);
+}
+body.ttv2-shell .ttv2-student-scope-session{
+  color: var(--c-text3, #64748b);
 }
 body.ttv2-shell .ttv2-student-info-lines{
   margin-top: 6px;

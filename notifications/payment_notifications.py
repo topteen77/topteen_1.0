@@ -124,6 +124,8 @@ def payment_purchase_label(payment):
             c = CounselorCourse.objects.filter(pk=oid).only('title').first()
             if c and c.title:
                 return (c.title or '').strip() or fallback
+        elif ot == choices.PaymentObjectType.COUNSELOR_TOOLKIT:
+            return 'Counselor Toolkit'
         elif ot == choices.PaymentObjectType.INSTITUTE_TIEUP:
             inst = institute_from_tieup_payment(payment)
             name = (getattr(inst, 'name', None) or '').strip() if inst is not None else ''
@@ -165,6 +167,12 @@ def retry_payment_path_for_payment(payment):
             return reverse('psychometrictests:psychometrictest')
         elif ot == choices.PaymentObjectType.COUNSELOR:
             return reverse('counselor:CounselorCoursepayment')
+        elif ot == choices.PaymentObjectType.COUNSELOR_TOOLKIT:
+            from counselor.models import Counselor
+
+            coun = Counselor.objects.filter(coun_user_id=getattr(payment, 'user_id', None)).first()
+            if coun:
+                return reverse('counselor:toolkit', args=[coun.id])
         elif ot == choices.PaymentObjectType.INSTITUTE_TIEUP:
             inst = institute_from_tieup_payment(payment)
             slug = (getattr(inst, 'slug', None) or '').strip() if inst is not None else ''

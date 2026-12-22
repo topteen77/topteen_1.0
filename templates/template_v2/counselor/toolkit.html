@@ -1,0 +1,1623 @@
+{% extends 'template_v2/dashboard_shell.html' %}
+
+{% block title_content %}Counselor Toolkit | TopTeen{% endblock %}
+{% block description_content %}Modern counseling workspace with structured PDFs for student career guidance.{% endblock %}
+
+{% block dashboard_home_url %}{{ url('counselor:CounselorDashboardView', args=[counselor.id]) }}{% endblock %}
+
+{% block additionalhead %}
+{{ super() }}
+<style>
+  .toolkit-page {
+    --tk-ink: var(--c-text, #142033);
+    --tk-muted: var(--c-text3, #5b677a);
+    --tk-line: color-mix(in srgb, var(--c-border, #d7dde8) 88%, transparent);
+    --tk-accent: var(--c-accent, #5249DF);
+    --tk-accent-2: #0f766e;
+    --tk-warm: #c2410c;
+    --tk-sky: #0369a1;
+    --tk-surface: color-mix(in srgb, var(--c-bg2, #fff) 92%, #e8eef8);
+    --tk-radius: 16px;
+    --tk-shadow: 0 10px 28px rgba(20, 32, 51, 0.07);
+  }
+
+  .toolkit-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: calc(var(--tk-radius) + 4px);
+    padding: 1.45rem 1.5rem 1.35rem;
+    margin-bottom: 1rem;
+    color: #fff;
+    background:
+      radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.18), transparent 45%),
+      linear-gradient(135deg, #1e2a44 0%, #2c3d6b 42%, #5249DF 100%);
+    box-shadow: var(--tk-shadow);
+    animation: toolkit-fade-up .45s ease both;
+  }
+  .toolkit-hero::after {
+    content: "";
+    position: absolute;
+    right: -4rem; top: -3rem;
+    width: 18rem; height: 18rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.16), transparent 68%);
+    pointer-events: none;
+  }
+  .toolkit-hero__brand {
+    display: inline-flex; align-items: center; gap: .45rem;
+    font-size: 12px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; opacity: .92; margin-bottom: .55rem;
+  }
+  .toolkit-hero__brand i { font-size: 1.05rem; }
+  .toolkit-hero h1 {
+    margin: 0 0 .4rem; font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+    font-weight: 750; letter-spacing: -.02em; line-height: 1.2;
+    max-width: 34ch;
+  }
+  .toolkit-hero p {
+    margin: 0; max-width: 52ch; font-size: 14px; line-height: 1.5;
+    color: rgba(255,255,255,.86);
+  }
+  .toolkit-hero__grid {
+    display: grid; gap: 1rem;
+    grid-template-columns: minmax(0, 1.4fr) minmax(220px, .85fr);
+    align-items: end;
+  }
+  @media (max-width: 900px) {
+    .toolkit-hero__grid { grid-template-columns: 1fr; }
+  }
+  .toolkit-hero__stats {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem;
+  }
+  .toolkit-hero__stat {
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 12px;
+    padding: .7rem .75rem;
+    backdrop-filter: blur(6px);
+  }
+  .toolkit-hero__stat strong {
+    display: block; font-size: 1.2rem; line-height: 1.1; margin-bottom: .15rem;
+  }
+  .toolkit-hero__stat span {
+    font-size: 11px; opacity: .85; line-height: 1.25;
+  }
+
+  .toolkit-alert {
+    display: flex; gap: .65rem; align-items: flex-start;
+    border-radius: 12px; padding: .75rem .9rem; margin: .85rem 0 0;
+    font-size: 13px; background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.2);
+  }
+  .toolkit-alert--success { background: rgba(16,185,129,.18); border-color: rgba(16,185,129,.35); }
+  .toolkit-alert--info { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.3); }
+  .toolkit-alert i { font-size: 1.15rem; margin-top: 1px; }
+
+  .toolkit-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 1100px) { .toolkit-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .toolkit-kpi-row { grid-template-columns: 1fr; } }
+
+  .toolkit-kpi {
+    display: flex; gap: .75rem; align-items: center;
+    background: var(--c-bg2, #fff);
+    border: 1px solid var(--tk-line);
+    border-radius: var(--tk-radius);
+    padding: .9rem 1rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    animation: toolkit-fade-up .5s ease both;
+  }
+  .toolkit-kpi:nth-child(2) { animation-delay: .05s; }
+  .toolkit-kpi:nth-child(3) { animation-delay: .1s; }
+  .toolkit-kpi:nth-child(4) { animation-delay: .15s; }
+  .toolkit-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--tk-shadow);
+    border-color: color-mix(in srgb, var(--tk-accent) 28%, var(--tk-line));
+  }
+  .toolkit-kpi__icon {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center; flex: 0 0 auto;
+    color: #fff; font-size: 1.25rem;
+  }
+  .toolkit-kpi__icon--a { background: linear-gradient(145deg, #5249DF, #3b34b0); }
+  .toolkit-kpi__icon--b { background: linear-gradient(145deg, #0f766e, #115e59); }
+  .toolkit-kpi__icon--c { background: linear-gradient(145deg, #0369a1, #075985); }
+  .toolkit-kpi__icon--d { background: linear-gradient(145deg, #c2410c, #9a3412); }
+  .toolkit-kpi strong { display: block; font-size: 1.05rem; color: var(--tk-ink); line-height: 1.15; }
+  .toolkit-kpi span { font-size: 12px; color: var(--tk-muted); }
+
+  .toolkit-panel {
+    background: var(--c-bg2, #fff);
+    border: 1px solid var(--tk-line);
+    border-radius: var(--tk-radius);
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .toolkit-panel__title {
+    display: flex; align-items: center; gap: .45rem;
+    font-size: 14px; font-weight: 700; color: var(--tk-ink); margin-bottom: .65rem;
+  }
+  .toolkit-panel__title i { color: var(--tk-accent); font-size: 1.15rem; }
+
+  .toolkit-search {
+    position: relative;
+  }
+  .toolkit-search i {
+    position: absolute; left: .85rem; top: 50%; transform: translateY(-50%);
+    color: var(--tk-muted); font-size: 1.1rem; pointer-events: none;
+  }
+  .toolkit-search input {
+    width: 100%;
+    border: 1px solid var(--tk-line);
+    border-radius: 12px;
+    padding: .7rem .9rem .7rem 2.4rem;
+    background: var(--tk-surface);
+    color: var(--tk-ink);
+    font-size: 14px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .toolkit-search input:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--tk-accent) 55%, var(--tk-line));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tk-accent) 18%, transparent);
+  }
+
+  .toolkit-cat-jump {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: .75rem;
+  }
+  .toolkit-cat-jump button,
+  .toolkit-cat-jump a {
+    display: flex; align-items: flex-start; gap: .7rem;
+    width: 100%; text-align: left;
+    text-decoration: none;
+    color: #142033;
+    border: 1px solid #d7dde8;
+    border-radius: 14px;
+    padding: .95rem 1rem;
+    background: linear-gradient(180deg, #ffffff, #f4f7fc);
+    transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    cursor: pointer;
+  }
+  .toolkit-cat-jump button:hover,
+  .toolkit-cat-jump a:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--tk-accent) 35%, var(--tk-line));
+    box-shadow: var(--tk-shadow);
+  }
+  .toolkit-cat-jump button:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--tk-accent) 55%, transparent);
+    outline-offset: 2px;
+  }
+  .toolkit-cat-jump__icon {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center; flex: 0 0 auto;
+    color: #fff; font-size: 1.2rem;
+  }
+  .toolkit-cat-jump__icon--1 { background: #5249DF; }
+  .toolkit-cat-jump__icon--2 { background: #0f766e; }
+  .toolkit-cat-jump__icon--3 { background: #0369a1; }
+  .toolkit-cat-jump__icon--4 { background: #b45309; }
+  .toolkit-cat-jump__icon--5 { background: #be185d; }
+  .toolkit-cat-jump__icon--6 { background: #4338ca; }
+  .toolkit-cat-jump__icon--7 { background: #047857; }
+  .toolkit-cat-jump__icon--8 { background: #1d4ed8; }
+  .toolkit-cat-jump__icon--9 { background: #7c2d12; }
+  .toolkit-cat-jump__label {
+    min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.35; color: #142033;
+  }
+  .toolkit-cat-jump__count {
+    display: inline-flex; align-items: center; gap: .25rem;
+    margin-top: .45rem;
+    font-size: 11px; font-weight: 700; color: #4338ca;
+  }
+  .toolkit-cat-jump__chevron {
+    margin-left: auto; align-self: center;
+    color: #5b677a; font-size: 1.15rem; flex: 0 0 auto;
+  }
+
+  .toolkit-browse[hidden],
+  .toolkit-detail[hidden],
+  .toolkit-section[hidden] { display: none !important; }
+
+  .toolkit-back {
+    display: inline-flex; align-items: center; gap: .35rem;
+    border: 1px solid var(--tk-line);
+    background: var(--c-bg2, #fff);
+    color: var(--tk-ink);
+    border-radius: 10px;
+    padding: .45rem .75rem;
+    font-size: 12px; font-weight: 700;
+    cursor: pointer;
+    margin-bottom: .85rem;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .toolkit-back:hover {
+    border-color: color-mix(in srgb, var(--tk-accent) 40%, var(--tk-line));
+    color: var(--tk-accent);
+  }
+
+  .toolkit-section {
+    background: var(--c-bg2, #fff);
+    border: 1px solid var(--tk-line);
+    border-radius: calc(var(--tk-radius) + 2px);
+    padding: 1.1rem 1.15rem 1.2rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    animation: toolkit-fade-up .45s ease both;
+  }
+  .toolkit-section__head {
+    display: flex; gap: .85rem; align-items: flex-start;
+    margin-bottom: .95rem;
+    padding-bottom: .85rem;
+    border-bottom: 1px solid var(--tk-line);
+  }
+  .toolkit-section__badge {
+    width: 46px; height: 46px; border-radius: 14px;
+    display: grid; place-items: center; flex: 0 0 auto;
+    color: #fff; font-size: 1.35rem;
+  }
+  .toolkit-section h2 {
+    margin: 0 0 .25rem; font-size: 1.05rem; font-weight: 750;
+    color: var(--tk-ink); letter-spacing: -.01em;
+  }
+  .toolkit-objective { margin: 0; font-size: 13px; color: var(--tk-muted); line-height: 1.45; }
+  .toolkit-note {
+    margin: .45rem 0 0; font-size: 12px; color: var(--tk-muted);
+    padding: .45rem .6rem; border-radius: 8px;
+    background: color-mix(in srgb, var(--tk-accent) 7%, transparent);
+  }
+  .toolkit-section__count {
+    margin-left: auto; align-self: center; white-space: nowrap;
+    font-size: 12px; font-weight: 700;
+    color: var(--tk-accent);
+    background: color-mix(in srgb, var(--tk-accent) 10%, transparent);
+    border-radius: 999px; padding: .28rem .65rem;
+  }
+
+  .toolkit-group-label {
+    display: flex; align-items: center; gap: .4rem;
+    margin: 1rem 0 .55rem; font-size: 13px; font-weight: 700; color: var(--tk-ink);
+  }
+  .toolkit-group-label i { color: var(--tk-accent); }
+
+  .toolkit-res-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: .75rem;
+  }
+
+  .toolkit-res-card {
+    display: flex; flex-direction: column;
+    border: 1px solid #d7dde8;
+    border-radius: 14px;
+    padding: .9rem;
+    background: linear-gradient(180deg, #f7f9fc, #ffffff);
+    color: #142033;
+    min-height: 100%;
+    transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+  }
+  .toolkit-res-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--tk-shadow);
+    border-color: color-mix(in srgb, var(--tk-accent) 30%, var(--tk-line));
+  }
+  .toolkit-res-card__top {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    margin-bottom: .65rem;
+  }
+  .toolkit-res-card__icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: grid; place-items: center; color: #fff; font-size: 1.1rem;
+  }
+  .toolkit-res-card__icon--pdf { background: #5249DF; }
+  .toolkit-res-card__icon--worksheet { background: #0f766e; }
+  .toolkit-res-card__icon--guide { background: #0369a1; }
+  .toolkit-res-card__icon--activity { background: #c2410c; }
+  .toolkit-res-card__icon--framework { background: #7c3aed; }
+  .toolkit-res-card__code {
+    font-size: 11px; font-weight: 800; letter-spacing: .03em;
+    color: #4338ca;
+    background: rgba(67, 56, 202, 0.1);
+    border-radius: 999px; padding: .2rem .55rem;
+  }
+  .toolkit-res-card__title {
+    margin: 0 0 .7rem; font-size: 14px; font-weight: 720;
+    color: #142033; line-height: 1.35; flex: 1;
+  }
+  .toolkit-res-card__meta {
+    display: flex; flex-wrap: wrap; gap: .35rem .55rem;
+    margin-bottom: .75rem; font-size: 11px; color: #5b677a;
+  }
+  .toolkit-res-card__meta span {
+    display: inline-flex; align-items: center; gap: .25rem;
+  }
+  .toolkit-res-card__meta i { font-size: .95rem; opacity: .85; }
+  .toolkit-res-card__kind {
+    font-weight: 800; letter-spacing: .02em;
+    border-radius: 999px; padding: .15rem .5rem;
+  }
+  .toolkit-res-card__kind--reading {
+    color: #0369a1; background: rgba(3,105,161,.12);
+  }
+  .toolkit-res-card__kind--questionnaire {
+    color: #0f766e; background: rgba(15,118,110,.12);
+  }
+  .toolkit-res-card__kind--other {
+    color: #64748b; background: rgba(100,116,139,.12);
+  }
+  .toolkit-group-label--reading i { color: #0369a1; }
+  .toolkit-group-label--questionnaire i { color: #0f766e; }
+
+  .toolkit-chapter-list {
+    display: grid;
+    gap: .85rem;
+    margin-top: .35rem;
+  }
+  .toolkit-chapter {
+    border: 1px solid #d7dde8;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #f8fafc, #ffffff);
+    padding: .85rem .9rem 1rem;
+  }
+  .toolkit-chapter__head {
+    display: flex; align-items: flex-start; gap: .65rem;
+    margin-bottom: .75rem;
+  }
+  .toolkit-chapter__code {
+    flex: 0 0 auto;
+    font-size: 11px; font-weight: 800; letter-spacing: .03em;
+    color: #4338ca;
+    background: rgba(67,56,202,.1);
+    border-radius: 999px; padding: .28rem .65rem;
+  }
+  .toolkit-chapter__titles { min-width: 0; }
+  .toolkit-chapter__title {
+    display: block; font-size: 14px; font-weight: 800; color: #142033; line-height: 1.3;
+  }
+  .toolkit-chapter__sub {
+    display: block; margin-top: .15rem; font-size: 12px; color: #5b677a; font-weight: 650;
+  }
+  .toolkit-chapter__parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: .65rem;
+  }
+  .toolkit-chapter .toolkit-res-card {
+    margin: 0;
+    min-height: 0;
+  }
+  .toolkit-res-card__actions {
+    display: flex; gap: .45rem; margin-top: auto;
+  }
+
+  .toolkit-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
+    border-radius: 10px; padding: .45rem .7rem; font-size: 12px; font-weight: 700;
+    text-decoration: none; border: 1px solid transparent; cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+    flex: 1;
+  }
+  .toolkit-btn--ghost {
+    background: #fff; color: #142033 !important;
+    border-color: #d7dde8;
+  }
+  .toolkit-btn--ghost:hover {
+    border-color: #5249DF;
+    color: #4338ca !important;
+  }
+  /* Beat body.ttv2-shell a { color: inherit } so Download stays readable */
+  body.ttv2-shell .toolkit-page a.toolkit-btn--primary,
+  .toolkit-page a.toolkit-btn--primary,
+  .toolkit-btn--primary {
+    background: #5249DF !important;
+    color: #ffffff !important;
+    border-color: #5249DF !important;
+  }
+  body.ttv2-shell .toolkit-page a.toolkit-btn--primary:hover,
+  .toolkit-page a.toolkit-btn--primary:hover,
+  .toolkit-btn--primary:hover {
+    background: #4338ca !important;
+    color: #ffffff !important;
+    filter: none;
+  }
+
+  .toolkit-unlock {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    align-items: stretch;
+  }
+  @media (max-width: 900px) { .toolkit-unlock { grid-template-columns: 1fr; } }
+  .toolkit-offer {
+    position: relative;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    background: #fff;
+    border: 1px solid #d7dde8;
+    border-radius: var(--tk-radius);
+    padding: 1.2rem 1.25rem 1.3rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    min-height: 100%;
+  }
+  .toolkit-offer--featured {
+    border: 2px solid #0f766e;
+    background:
+      radial-gradient(120% 80% at 100% 0%, rgba(15,118,110,.12), transparent 55%),
+      linear-gradient(180deg, #ecfdf8 0%, #ffffff 48%);
+    box-shadow: 0 14px 34px rgba(15, 118, 110, 0.12);
+  }
+  .toolkit-offer--featured::before {
+    content: "Recommended";
+    position: absolute; top: 14px; right: -34px;
+    transform: rotate(35deg);
+    background: #0f766e; color: #fff;
+    font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    padding: .28rem 2.4rem;
+    box-shadow: 0 6px 14px rgba(15,118,110,.25);
+  }
+  .toolkit-offer__badge {
+    display: inline-flex; align-items: center; gap: .3rem;
+    align-self: flex-start;
+    font-size: 11px; font-weight: 800; letter-spacing: .03em;
+    text-transform: uppercase;
+    color: #0f766e;
+    background: rgba(15, 118, 110, 0.12);
+    border-radius: 999px;
+    padding: .28rem .65rem;
+    margin-bottom: .65rem;
+  }
+  .toolkit-offer__badge--buy {
+    color: #4338ca;
+    background: rgba(67, 56, 202, 0.12);
+  }
+  .toolkit-offer__title {
+    margin: 0 0 .35rem;
+    font-size: 1.2rem; font-weight: 800; color: #142033; letter-spacing: -.02em;
+  }
+  .toolkit-offer--featured .toolkit-offer__title { font-size: 1.35rem; }
+  .toolkit-offer__copy {
+    margin: 0 0 .85rem;
+    font-size: 13px; line-height: 1.5; color: #5b677a;
+    flex: 0 0 auto;
+  }
+  .toolkit-offer__perks {
+    list-style: none; margin: 0 0 1rem; padding: 0;
+    display: grid; gap: .4rem;
+  }
+  .toolkit-offer__perks li {
+    display: flex; gap: .45rem; align-items: flex-start;
+    font-size: 13px; color: #334155; font-weight: 600; line-height: 1.35;
+  }
+  .toolkit-offer__perks i {
+    color: #0f766e; font-size: 1.05rem; margin-top: 1px; flex: 0 0 auto;
+  }
+  .toolkit-unlock__price {
+    font-size: 1.85rem; font-weight: 800; color: #142033; letter-spacing: -0.02em;
+    line-height: 1.1; margin: .15rem 0 .2rem;
+  }
+  .toolkit-price-row .toolkit-unlock__price { color: #5249DF; }
+  .toolkit-unlock__price--teal { color: #0f766e; font-size: 2rem; }
+  .toolkit-unlock__mrp {
+    font-size: 13px; color: #5b677a; text-decoration: line-through;
+    margin-left: .35rem; font-weight: 600;
+  }
+  .toolkit-unlock__free-tag {
+    display: inline-flex; align-items: center; gap: .35rem;
+    margin: .2rem 0 .75rem;
+    font-size: 13px; font-weight: 800; color: #0f766e;
+    background: rgba(15,118,110,.1);
+    border-radius: 999px;
+    padding: .35rem .7rem;
+  }
+  .toolkit-offer .toolkit-btn {
+    max-width: none;
+    margin-top: auto;
+    flex: 0 0 auto; /* don't stretch to fill card height */
+  }
+  .toolkit-offer a.toolkit-btn--primary,
+  .toolkit-offer a.toolkit-btn--course,
+  .toolkit-offer .toolkit-btn--primary,
+  .toolkit-offer .toolkit-btn--course {
+    text-align: center;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 1rem !important;
+    font-size: 14px !important;
+    line-height: 1.2;
+    box-sizing: border-box;
+  }
+  .toolkit-coupon-row .toolkit-btn:disabled,
+  .toolkit-coupon-row .toolkit-btn[disabled] {
+    opacity: .55;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  body.ttv2-shell .toolkit-page a.toolkit-btn--course,
+  .toolkit-page a.toolkit-btn--course,
+  .toolkit-btn--course {
+    background: #0f766e !important;
+    color: #ffffff !important;
+    border-color: #0f766e !important;
+  }
+  body.ttv2-shell .toolkit-page a.toolkit-btn--course:hover,
+  .toolkit-page a.toolkit-btn--course:hover,
+  .toolkit-btn--course:hover {
+    background: #115e59 !important;
+    color: #ffffff !important;
+  }
+
+  .toolkit-sell-hero {
+    position: relative; overflow: hidden;
+    border-radius: calc(var(--tk-radius) + 6px);
+    padding: 1.55rem 1.5rem 1.45rem;
+    margin-bottom: 1rem;
+    color: #fff;
+    background:
+      radial-gradient(90% 120% at 100% -10%, rgba(45,212,191,.28), transparent 50%),
+      linear-gradient(135deg, #0f766e 0%, #134e4a 38%, #1e2a44 78%, #5249DF 120%);
+    box-shadow: var(--tk-shadow);
+    animation: toolkit-fade-up .45s ease both;
+  }
+  .toolkit-sell-hero__brand {
+    display: inline-flex; align-items: center; gap: .4rem;
+    font-size: 12px; font-weight: 800; letter-spacing: .05em;
+    text-transform: uppercase; opacity: .92; margin-bottom: .55rem;
+  }
+  .toolkit-sell-hero h1 {
+    margin: 0 0 .45rem;
+    font-size: clamp(1.45rem, 2.8vw, 2rem);
+    font-weight: 800; letter-spacing: -.025em; line-height: 1.15;
+    max-width: 22ch;
+  }
+  .toolkit-sell-hero p {
+    margin: 0 0 1rem; max-width: 54ch;
+    font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.9);
+  }
+  .toolkit-sell-hero__actions {
+    display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: .95rem;
+  }
+  .toolkit-sell-hero__actions .toolkit-btn {
+    max-width: none; width: auto; margin: 0;
+    padding: .7rem 1.05rem;
+  }
+  .toolkit-btn--ghost-light {
+    background: rgba(255,255,255,.12) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255,255,255,.35) !important;
+  }
+  .toolkit-btn--ghost-light:hover {
+    background: rgba(255,255,255,.2) !important;
+    color: #fff !important;
+  }
+  .toolkit-sell-hero__proof {
+    display: flex; flex-wrap: wrap; gap: .45rem;
+  }
+  .toolkit-sell-hero__proof span {
+    display: inline-flex; align-items: center; gap: .3rem;
+    font-size: 12px; font-weight: 700;
+    background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px;
+    padding: .28rem .65rem;
+  }
+
+  .toolkit-sell-pitch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 800px) { .toolkit-sell-pitch { grid-template-columns: 1fr; } }
+  .toolkit-sell-pitch__item {
+    background: #fff;
+    border: 1px solid var(--tk-line);
+    border-radius: 14px;
+    padding: .9rem 1rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .toolkit-sell-pitch__item i {
+    display: inline-grid; place-items: center;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(15,118,110,.12); color: #0f766e;
+    font-size: 1.15rem; margin-bottom: .5rem;
+  }
+  .toolkit-sell-pitch__item strong {
+    display: block; font-size: 14px; color: var(--tk-ink); margin-bottom: .2rem;
+  }
+  .toolkit-sell-pitch__item span {
+    font-size: 12px; color: var(--tk-muted); line-height: 1.4;
+  }
+
+  .toolkit-compare {
+    background: #fff;
+    border: 1px solid var(--tk-line);
+    border-radius: var(--tk-radius);
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
+  }
+  .toolkit-compare__title {
+    display: flex; align-items: center; gap: .4rem;
+    font-size: 14px; font-weight: 800; color: var(--tk-ink); margin-bottom: .7rem;
+  }
+  .toolkit-compare table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  .toolkit-compare th, .toolkit-compare td {
+    text-align: left; padding: .55rem .4rem;
+    border-bottom: 1px solid var(--tk-line);
+    vertical-align: top;
+  }
+  .toolkit-compare th { color: var(--tk-muted); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .toolkit-compare td:nth-child(3) { color: #0f766e; font-weight: 700; }
+  .toolkit-compare tr:last-child td { border-bottom: 0; }
+  .toolkit-compare .is-yes { color: #0f766e; font-weight: 800; }
+  .toolkit-compare .is-no { color: #94a3b8; }
+
+  .toolkit-locked-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: .55rem;
+  }
+  .toolkit-locked-grid .toolkit-feature { margin: 0; }
+
+  .toolkit-promo {
+    border: 1px dashed color-mix(in srgb, #5249DF 40%, #d7dde8);
+    background: linear-gradient(180deg, #f5f3ff, #ffffff);
+    border-radius: 12px;
+    padding: .75rem .8rem;
+    margin: .35rem 0 .85rem;
+  }
+  .toolkit-promo__head {
+    display: flex; flex-wrap: wrap; gap: .45rem; align-items: center;
+    margin-bottom: .45rem;
+  }
+  .toolkit-promo__tag {
+    display: inline-flex; align-items: center; gap: .25rem;
+    font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
+    color: #4338ca; background: rgba(67,56,202,.12);
+    border-radius: 999px; padding: .2rem .55rem;
+  }
+  .toolkit-promo__tag--warn { color: #9a3412; background: rgba(194,65,12,.12); }
+  .toolkit-promo__tag--last { color: #0f766e; background: rgba(15,118,110,.12); }
+  .toolkit-promo__timer {
+    margin-left: auto; font-size: 12px; font-weight: 700; color: #4338ca;
+  }
+  .toolkit-promo__copy { margin: 0 0 .55rem; font-size: 12px; color: #5b677a; line-height: 1.4; }
+  .toolkit-coupon-row {
+    display: flex; gap: .45rem; align-items: stretch;
+  }
+  .toolkit-coupon-row input {
+    flex: 1; min-width: 0;
+    border: 1px solid #d7dde8; border-radius: 10px;
+    padding: .5rem .7rem; font-size: 13px; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase;
+    color: #142033; background: #fff;
+  }
+  .toolkit-coupon-row input:focus {
+    outline: none; border-color: #5249DF;
+    box-shadow: 0 0 0 3px rgba(82,73,223,.15);
+  }
+  .toolkit-coupon-row .toolkit-btn {
+    flex: 0 0 auto; max-width: none; padding: .5rem .85rem;
+  }
+  .toolkit-promo__msg {
+    margin: .45rem 0 0; font-size: 12px; font-weight: 650; color: #0f766e;
+  }
+  .toolkit-promo__msg.is-error { color: #b91c1c; }
+  .toolkit-price-row {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .55rem;
+    margin: .15rem 0 .35rem;
+  }
+  .toolkit-unlock__mrp-inline {
+    font-size: 1.05rem; color: #8b95a5; text-decoration: line-through; font-weight: 700;
+  }
+  .toolkit-unlock__save {
+    font-size: 12px; font-weight: 800; color: #0f766e;
+    background: rgba(15,118,110,.1); border-radius: 999px; padding: .15rem .5rem;
+  }
+  .toolkit-coupon-chip {
+    display: inline-flex; align-items: center; gap: .35rem;
+    margin: .15rem 0 .55rem;
+    padding: .35rem .65rem;
+    border-radius: 10px;
+    border: 1px dashed #5249DF;
+    background: rgba(82,73,223,.08);
+    color: #4338ca;
+    font-size: 13px; font-weight: 800; letter-spacing: .04em;
+  }
+  .toolkit-coupon-chip code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; font-weight: 800; color: #312e81;
+  }
+  .toolkit-celebrate {
+    position: fixed; inset: 0; z-index: 10050;
+    display: grid; place-items: center;
+    padding: 1.25rem;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+  }
+  .toolkit-celebrate[hidden] { display: none !important; }
+  .toolkit-celebrate__card {
+    position: relative; z-index: 2;
+    width: min(420px, 100%);
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.35rem 1.25rem 1.2rem;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    animation: toolkit-celebrate-pop .35s ease-out;
+  }
+  @keyframes toolkit-celebrate-pop {
+    from { opacity: 0; transform: translateY(12px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .toolkit-celebrate__card i.toolkit-celebrate__check {
+    display: inline-grid; place-items: center;
+    width: 52px; height: 52px; border-radius: 999px;
+    background: rgba(15,118,110,.12); color: #0f766e;
+    font-size: 1.7rem; margin-bottom: .55rem;
+  }
+  .toolkit-celebrate__card h3 {
+    margin: 0 0 .35rem; font-size: 1.2rem; font-weight: 800; color: #142033;
+  }
+  .toolkit-celebrate__card p {
+    margin: 0 0 .85rem; font-size: 14px; color: #5b677a; line-height: 1.45;
+  }
+  .toolkit-celebrate__prices {
+    display: flex; justify-content: center; align-items: baseline; gap: .45rem;
+    margin-bottom: 1rem;
+  }
+  .toolkit-celebrate__prices strong {
+    font-size: 1.75rem; font-weight: 800; color: #5249DF;
+  }
+  .toolkit-celebrate__prices span {
+    font-size: 1rem; font-weight: 700; color: #8b95a5; text-decoration: line-through;
+  }
+  .toolkit-celebrate__code {
+    display: inline-flex; align-items: center; gap: .3rem;
+    margin-bottom: .9rem;
+    padding: .35rem .7rem;
+    border-radius: 999px;
+    background: rgba(82,73,223,.1);
+    color: #4338ca;
+    font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  }
+  .toolkit-celebrate__btn {
+    width: 100%; max-width: none;
+  }
+  .toolkit-celebrate__layer {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1;
+  }
+  .toolkit-confetti-piece {
+    position: absolute; top: -12px; width: 9px; height: 12px; border-radius: 2px;
+    opacity: 0; animation: toolkit-confetti-fall 1.8s ease-out forwards;
+  }
+  @keyframes toolkit-confetti-fall {
+    0% { transform: translate3d(0,-12px,0) rotate(0deg); opacity: 1; }
+    100% { transform: translate3d(var(--tx, 0), 110vh, 0) rotate(var(--rot, 360deg)); opacity: 0; }
+  }
+  .toolkit-feature-grid {
+    display: grid; grid-template-columns: 1fr; gap: .55rem;
+  }
+  .toolkit-feature {
+    display: flex; gap: .65rem; align-items: flex-start;
+    border: 1px solid var(--tk-line); border-radius: 12px; padding: .7rem .8rem;
+    background: var(--tk-surface);
+  }
+  .toolkit-feature i {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center; flex: 0 0 auto;
+    background: color-mix(in srgb, var(--tk-accent) 12%, transparent);
+    color: var(--tk-accent); font-size: 1rem;
+  }
+  .toolkit-feature strong { display: block; font-size: 13px; color: var(--tk-ink); }
+  .toolkit-feature span { font-size: 12px; color: var(--tk-muted); }
+
+  .toolkit-locked-list .toolkit-feature { margin-bottom: .55rem; }
+
+  .toolkit-empty {
+    text-align: center; padding: 1.4rem 1rem; color: var(--tk-muted); font-size: 13px;
+  }
+  .toolkit-empty i { font-size: 1.8rem; color: var(--tk-accent); display: block; margin-bottom: .35rem; }
+
+  .toolkit-preview-frame { width: 100%; height: min(70vh, 640px); border: 0; background: #f8fafc; }
+
+  @keyframes toolkit-fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toolkit-hero, .toolkit-kpi, .toolkit-section, .toolkit-res-card {
+      animation: none !important; transition: none !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block dashboard_sidebar %}
+  {% include "template_v2/includes/sidebar_router.html" %}
+{% endblock %}
+
+{% block dashboard_body %}
+{% set cat_icons = ['bx-compass','bx-message-rounded-dots','bx-brain','bx-map-alt','bx-layer','bx-edit','bx-group','bx-trip','bx-book-bookmark'] %}
+{% set cat_tones = [1,2,3,4,5,6,7,8,9] %}
+
+<div class="toolkit-page">
+  {% set offer = toolkit_offer|default({}) %}
+
+  {% if not has_toolkit_access %}
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+  <div class="toolkit-celebrate" data-toolkit-celebrate hidden>
+    <div class="toolkit-celebrate__layer" data-toolkit-confetti aria-hidden="true"></div>
+    <div class="toolkit-celebrate__card" role="dialog" aria-modal="true" aria-label="Coupon applied">
+      <i class="bx bx-check-circle toolkit-celebrate__check" aria-hidden="true"></i>
+      <h3>Coupon applied</h3>
+      <div class="toolkit-celebrate__code">
+        <i class="bx bx-purchase-tag" aria-hidden="true"></i>
+        <span data-toolkit-celebrate-code></span>
+      </div>
+      <p>Your toolkit price is updated.</p>
+      <div class="toolkit-celebrate__prices">
+        <strong data-toolkit-celebrate-charge></strong>
+        <span data-toolkit-celebrate-mrp></span>
+      </div>
+      <button type="button" class="toolkit-btn toolkit-btn--primary toolkit-celebrate__btn" data-toolkit-celebrate-close>
+        Continue to Buy Now
+      </button>
+    </div>
+  </div>
+
+  <div class="toolkit-panel" style="margin-bottom:1rem;">
+    <div class="toolkit-panel__title"><i class="bx bx-lock-alt" aria-hidden="true"></i> Unlock the Counselor Toolkit</div>
+    <p style="font-size:14px;color:var(--tk-muted);margin:0;">
+      {{ toolkit_index.resource_count }} PDFs across {{ toolkit_index.category_count }} categories.
+      Buy the toolkit alone, or get it free with the counselor course.
+    </p>
+  </div>
+
+  <div class="toolkit-unlock">
+    <div class="toolkit-offer" id="toolkit-buy-offer" data-toolkit-buy-card>
+      <span class="toolkit-offer__badge toolkit-offer__badge--buy">
+        <i class="bx bx-purchase-tag" aria-hidden="true"></i> Toolkit only
+      </span>
+      <h2 class="toolkit-offer__title">Buy Counselor Toolkit</h2>
+      <p class="toolkit-offer__copy">
+        One-time PDF library access for counselors who want resources first — without the full course.
+      </p>
+      <ul class="toolkit-offer__perks">
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> All published counseling PDFs unlocked instantly</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Session guides, worksheets &amp; career exploration packs</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Keep the option to join the course later</li>
+      </ul>
+
+      <div class="toolkit-promo"
+           data-toolkit-promo
+           data-phase="{{ offer.phase|default('ended') }}"
+           data-ends-at="{{ offer.ends_at_iso|default('') }}"
+           data-coupon-applied="{{ '1' if offer.coupon_applied else '' }}"
+           data-applied-coupon="{{ offer.applied_coupon or '' }}"
+           data-active-coupon="{{ offer.active_coupon or '' }}"
+           data-charge="{{ toolkit_price_fmt }}"
+           data-offer-price="{{ offer.offer_price_fmt|default('') }}"
+           data-mrp="{{ offer.mrp_fmt|default(toolkit_mrp_fmt) }}"
+           data-auto-apply="{{ '1' if offer.auto_apply else '' }}"
+           data-celebrate="{{ '1' if toolkit_celebrate else '' }}">
+        <div class="toolkit-promo__head">
+          {% if offer.phase == 'limited' %}
+          <span class="toolkit-promo__tag"><i class="bx bx-time-five" aria-hidden="true"></i> Limited time</span>
+          {% elif offer.phase == 'full' %}
+          <span class="toolkit-promo__tag toolkit-promo__tag--warn"><i class="bx bx-error-circle" aria-hidden="true"></i> Full price window</span>
+          {% elif offer.phase == 'last_chance' %}
+          <span class="toolkit-promo__tag toolkit-promo__tag--last"><i class="bx bx-gift" aria-hidden="true"></i> Last chance</span>
+          {% else %}
+          <span class="toolkit-promo__tag"><i class="bx bx-tag" aria-hidden="true"></i> Standard</span>
+          {% endif %}
+          {% if offer.ends_at_iso %}
+          <span class="toolkit-promo__timer" data-toolkit-countdown>Ends soon</span>
+          {% endif %}
+        </div>
+        <p class="toolkit-promo__copy" data-toolkit-promo-copy>
+          <strong data-toolkit-promo-headline>{{ offer.headline|default('Offer') }}</strong>
+          — <span data-toolkit-promo-sub>{{ offer.subcopy|default('') }}</span>
+        </p>
+
+        <div class="toolkit-price-row" data-toolkit-price-row>
+          {% if offer.is_discounted %}
+          <div class="toolkit-unlock__price" data-toolkit-charge>₹{{ toolkit_price_fmt }}</div>
+          <span class="toolkit-unlock__mrp-inline" data-toolkit-mrp>₹{{ toolkit_mrp_fmt }}</span>
+          <span class="toolkit-unlock__save" data-toolkit-save>Save ₹{{ offer.savings_fmt }}</span>
+          {% else %}
+          <div class="toolkit-unlock__price" data-toolkit-charge>₹{{ toolkit_mrp_fmt }}</div>
+          <span class="toolkit-unlock__mrp-inline" data-toolkit-mrp hidden></span>
+          <span class="toolkit-unlock__save" data-toolkit-save hidden></span>
+          {% endif %}
+        </div>
+
+        {% if offer.coupon_applied and offer.applied_coupon %}
+        <div class="toolkit-coupon-chip" data-toolkit-coupon-chip>
+          <i class="bx bx-purchase-tag" aria-hidden="true"></i>
+          Coupon <code data-toolkit-coupon-code>{{ offer.applied_coupon }}</code> applied
+        </div>
+        {% elif offer.active_coupon %}
+        <div class="toolkit-coupon-chip" data-toolkit-coupon-chip>
+          <i class="bx bx-purchase-tag" aria-hidden="true"></i>
+          Use coupon <code data-toolkit-coupon-code>{{ offer.active_coupon }}</code>
+          {% if offer.offer_price_fmt and offer.offer_price_fmt != toolkit_mrp_fmt %}
+          for ₹{{ offer.offer_price_fmt }}
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if offer.phase in ['limited', 'last_chance'] or offer.active_coupon %}
+        <div class="toolkit-coupon-row">
+          <input type="text"
+                 id="toolkit-coupon-input"
+                 name="toolkit_coupon"
+                 maxlength="32"
+                 value="{{ offer.applied_coupon or offer.active_coupon or '' }}"
+                 placeholder="Coupon code"
+                 autocomplete="off"
+                 aria-label="Coupon code"
+                 data-toolkit-coupon-input>
+          <button type="button"
+                  class="toolkit-btn toolkit-btn--ghost"
+                  id="toolkit-coupon-apply"
+                  data-toolkit-coupon-apply
+                  {% if offer.coupon_applied %}disabled aria-disabled="true"{% endif %}>
+            {% if offer.coupon_applied %}Applied{% else %}Apply{% endif %}
+          </button>
+        </div>
+        <p class="toolkit-promo__msg{% if offer.coupon_message and not offer.coupon_applied %} is-error{% endif %}"
+           data-toolkit-coupon-msg>
+          {% if offer.coupon_applied %}
+            {{ offer.coupon_message or 'Coupon applied.' }} Updated price: ₹{{ toolkit_price_fmt }}.
+          {% elif offer.active_coupon %}
+            Tap <strong>Apply</strong> to update the price
+            {% if offer.offer_price_fmt %}to ₹{{ offer.offer_price_fmt }}{% endif %}.
+            If you skip Apply, we still use this code at checkout.
+          {% endif %}
+        </p>
+        {% elif offer.phase == 'full' %}
+        <p class="toolkit-promo__msg" data-toolkit-coupon-msg>
+          Limited coupon expired. Full price applies for a few days — then a last-chance code unlocks.
+        </p>
+        {% endif %}
+      </div>
+
+      <div style="font-size:12px;color:#5b677a;margin-bottom:.75rem;">One-time payment · Instant unlock · Coupon applies only when purchase completes</div>
+      {% if payment_error %}
+      <div class="alert alert-warning">{{ payment_error }}</div>
+      {% endif %}
+      {% if offer_purchase and payment %}
+      <button type="button" class="toolkit-btn toolkit-btn--primary" id="toolkit-pay-btn">
+        <i class="bx bx-cart" aria-hidden="true"></i> Buy toolkit · ₹<span data-toolkit-pay-label>{{ toolkit_price_fmt }}</span>
+      </button>
+      {% elif offer_purchase %}
+      <button type="button" class="toolkit-btn toolkit-btn--primary" disabled>
+        <i class="bx bx-cart" aria-hidden="true"></i> Buy Now unavailable
+      </button>
+      {% endif %}
+      <p style="margin:.65rem 0 0;font-size:12px;color:#64748b;line-height:1.4;">
+        Want training too? The course includes this toolkit free — usually the smarter buy.
+      </p>
+    </div>
+
+    <div class="toolkit-offer toolkit-offer--featured" id="toolkit-course-offer">
+      <span class="toolkit-offer__badge">
+        <i class="bx bx-crown" aria-hidden="true"></i> Best value · Most popular
+      </span>
+      <h2 class="toolkit-offer__title">Career Counselor Course + Toolkit free</h2>
+      <p class="toolkit-offer__copy">
+        Enroll in
+        <strong>{{ counselor_course_title|default('the Career Counselor Course') }}</strong>
+        and unlock the complete Counselor Toolkit automatically — no second payment.
+      </p>
+      <ul class="toolkit-offer__perks">
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Full counselor course curriculum &amp; certification path</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Entire PDF toolkit library included free</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Session-ready worksheets, assessments &amp; pathway tools</li>
+        <li><i class="bx bx-check-circle" aria-hidden="true"></i> Best long-term value for practicing counselors</li>
+      </ul>
+      {% if has_course_offer %}
+      <div class="toolkit-unlock__price toolkit-unlock__price--teal">
+        ₹{{ counselor_course_price_fmt }}
+        {% if counselor_course_has_discount and counselor_course_mrp_fmt %}
+        <span class="toolkit-unlock__mrp">₹{{ counselor_course_mrp_fmt }}</span>
+        {% endif %}
+      </div>
+      <div class="toolkit-unlock__free-tag">
+        <i class="bx bx-check-circle" aria-hidden="true"></i> Counselor Toolkit worth ₹{{ toolkit_mrp_fmt }} included free
+      </div>
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url }}">
+        <i class="bx bx-book-reader" aria-hidden="true"></i> Enroll now · get toolkit free
+      </a>
+      {% if counselor_course_detail_url %}
+      <a href="{{ counselor_course_detail_url }}" style="margin-top:.65rem;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;">
+        See course curriculum &amp; details
+      </a>
+      {% endif %}
+      {% else %}
+      <div class="toolkit-unlock__free-tag">
+        <i class="bx bx-info-circle" aria-hidden="true"></i> Course enrollment unlocks the toolkit automatically
+      </div>
+      <a class="toolkit-btn toolkit-btn--course" href="{{ counselor_course_buy_url|default('/counselor/Counselor_Course_payment/?auto_pay=1') }}">
+        <i class="bx bx-book-reader" aria-hidden="true"></i> Buy counselor course
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="toolkit-compare">
+    <div class="toolkit-compare__title"><i class="bx bx-git-compare" aria-hidden="true"></i> Quick comparison</div>
+    <table>
+      <thead>
+        <tr>
+          <th>What you get</th>
+          <th>Toolkit only</th>
+          <th>Course + toolkit free</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Counselor Toolkit PDFs</td>
+          <td class="is-yes">Yes</td>
+          <td class="is-yes">Yes · included free</td>
+        </tr>
+        <tr>
+          <td>Structured counselor training</td>
+          <td class="is-no">No</td>
+          <td class="is-yes">Yes</td>
+        </tr>
+        <tr>
+          <td>Certification / course progress</td>
+          <td class="is-no">No</td>
+          <td class="is-yes">Yes</td>
+        </tr>
+        <tr>
+          <td>Best for</td>
+          <td>PDF resources now</td>
+          <td>Building a counseling practice</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="toolkit-panel" style="margin-bottom:1rem;">
+    <div class="toolkit-panel__title"><i class="bx bx-library" aria-hidden="true"></i> Inside the Counselor Toolkit</div>
+    <p style="font-size:13px;color:var(--tk-muted);margin:0 0 .75rem;">
+      Preview the categories you unlock. PDF files open after toolkit purchase or course enrollment.
+    </p>
+    <div class="toolkit-locked-grid">
+      {% for section in toolkit_index.sections %}
+      {% set ico = cat_icons[(loop.index0 % 9)] %}
+      <div class="toolkit-feature">
+        <i class="bx {{ ico }}" aria-hidden="true"></i>
+        <div>
+          <strong>{{ section.title }}</strong>
+          <span>{{ section.count }} resource{{ 's' if section.count != 1 else '' }} ready</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+
+  <header class="toolkit-hero">
+    <div class="toolkit-hero__grid">
+      <div>
+        <div class="toolkit-hero__brand">
+          <i class="bx bx-hive" aria-hidden="true"></i>
+          TopTeen Counselor Platform
+        </div>
+        <h1>Counselor Toolkit for student career guidance</h1>
+        <p>
+          A modern workspace of session guides, worksheets, and exploration tools so you can counsel
+          students with clarity—from first conversation to pathway decisions.
+        </p>
+        {% if just_paid %}
+        <div class="toolkit-alert toolkit-alert--success">
+          <i class="bx bx-check-circle" aria-hidden="true"></i>
+          <div>Payment received. Your counselor toolkit is unlocked.</div>
+        </div>
+        {% elif toolkit_access_via == 'course' %}
+        <div class="toolkit-alert toolkit-alert--info">
+          <i class="bx bx-badge-check" aria-hidden="true"></i>
+          <div>Included with your paid counselor course.</div>
+        </div>
+        {% elif toolkit_access_via == 'purchase' %}
+        <div class="toolkit-alert toolkit-alert--info">
+          <i class="bx bx-lock-open" aria-hidden="true"></i>
+          <div>Unlocked with your toolkit purchase.</div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="toolkit-hero__stats" aria-label="Toolkit summary">
+        <div class="toolkit-hero__stat">
+          <strong>{{ toolkit_index.resource_count }}</strong>
+          <span>Published PDFs</span>
+        </div>
+        <div class="toolkit-hero__stat">
+          <strong>{{ toolkit_index.category_count }}</strong>
+          <span>Guidance categories</span>
+        </div>
+        <div class="toolkit-hero__stat">
+          <strong>Live</strong>
+          <span>Index updates with every upload</span>
+        </div>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  {% if has_toolkit_access %}
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+  {% if just_paid %}
+  <div class="toolkit-alert toolkit-alert--success" style="margin-bottom:1rem;">
+    <i class="bx bx-check-circle" aria-hidden="true"></i>
+    <div>Payment received. Your counselor toolkit is unlocked.</div>
+  </div>
+  {% elif toolkit_access_via == 'course' %}
+  <div class="toolkit-alert toolkit-alert--info" style="margin-bottom:1rem;">
+    <i class="bx bx-badge-check" aria-hidden="true"></i>
+    <div>Included with your paid counselor course.</div>
+  </div>
+  {% elif toolkit_access_via == 'purchase' %}
+  <div class="toolkit-alert toolkit-alert--info" style="margin-bottom:1rem;">
+    <i class="bx bx-lock-open" aria-hidden="true"></i>
+    <div>Unlocked with your toolkit purchase.</div>
+  </div>
+  {% endif %}
+  {% include "template_v2/counselor/fragments/toolkit_learning_workspace.html" %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block additionaljs %}
+{{ super() }}
+<script>
+(function () {
+  var browse = document.querySelector('[data-toolkit-browse]');
+  var detail = document.querySelector('[data-toolkit-detail]');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('[data-toolkit-section]'));
+  var catButtons = Array.prototype.slice.call(document.querySelectorAll('[data-toolkit-open-cat]'));
+  var filter = document.getElementById('toolkit-filter');
+  var activeCatId = null;
+
+  function showBrowse() {
+    activeCatId = null;
+    if (browse) browse.hidden = false;
+    if (detail) detail.hidden = true;
+    sections.forEach(function (section) {
+      section.hidden = true;
+      section.querySelectorAll('[data-toolkit-row]').forEach(function (row) {
+        row.hidden = false;
+      });
+    });
+    if (window.location.hash && window.location.hash.indexOf('toolkit-cat-') === 1) {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+    }
+  }
+
+  function openCategory(catId, opts) {
+    opts = opts || {};
+    activeCatId = String(catId || '');
+    if (!activeCatId) return;
+    if (browse) browse.hidden = true;
+    if (detail) detail.hidden = false;
+    sections.forEach(function (section) {
+      var match = String(section.getAttribute('data-toolkit-section-id') || '') === activeCatId;
+      section.hidden = !match;
+      if (match) {
+        section.querySelectorAll('[data-toolkit-row]').forEach(function (row) {
+          row.hidden = false;
+        });
+        if (opts.scroll !== false) {
+          try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        }
+      }
+    });
+    if (opts.updateHash !== false) {
+      try { history.replaceState(null, '', '#toolkit-cat-' + activeCatId); } catch (e) {}
+    }
+  }
+
+  function showSearchResults(q) {
+    if (browse) browse.hidden = true;
+    if (detail) detail.hidden = false;
+    activeCatId = null;
+    var any = false;
+    sections.forEach(function (section) {
+      var rows = section.querySelectorAll('[data-toolkit-row]');
+      var sectionAny = false;
+      rows.forEach(function (row) {
+        var text = (row.getAttribute('data-toolkit-text') || '').toLowerCase();
+        var hide = text.indexOf(q) === -1;
+        row.hidden = hide;
+        if (!hide) sectionAny = true;
+      });
+      section.hidden = !sectionAny;
+      if (sectionAny) any = true;
+    });
+    if (!any && detail) {
+      // keep detail visible with empty sections; browse search tip stays in filter
+    }
+  }
+
+  catButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (filter) filter.value = '';
+      openCategory(btn.getAttribute('data-toolkit-open-cat'));
+    });
+  });
+
+  var backBtn = document.querySelector('[data-toolkit-back]');
+  if (backBtn) {
+    backBtn.addEventListener('click', function () {
+      if (filter) filter.value = '';
+      showBrowse();
+      if (browse) {
+        try { browse.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      }
+    });
+  }
+
+  if (filter) {
+    filter.addEventListener('input', function () {
+      var q = (filter.value || '').trim().toLowerCase();
+      if (!q) {
+        if (activeCatId) {
+          openCategory(activeCatId, { updateHash: false, scroll: false });
+        } else {
+          showBrowse();
+        }
+        catButtons.forEach(function (btn) { btn.hidden = false; });
+        return;
+      }
+      // Live search jumps into matching resource cards across categories.
+      showSearchResults(q);
+      catButtons.forEach(function (btn) {
+        var text = (btn.getAttribute('data-toolkit-cat-text') || '').toLowerCase();
+        var sid = btn.getAttribute('data-toolkit-open-cat');
+        var section = document.querySelector('[data-toolkit-section-id="' + sid + '"]');
+        var hasRow = false;
+        if (section) {
+          section.querySelectorAll('[data-toolkit-row]').forEach(function (row) {
+            var rtext = (row.getAttribute('data-toolkit-text') || '').toLowerCase();
+            if (rtext.indexOf(q) !== -1) hasRow = true;
+          });
+        }
+        btn.hidden = !(text.indexOf(q) !== -1 || hasRow);
+      });
+    });
+  }
+
+  // Legacy category-browse UI (locked sales page does not use this).
+  if (browse || detail) {
+    var hash = (window.location.hash || '').replace(/^#/, '');
+    var hashMatch = hash.match(/^toolkit-cat-(\d+)$/);
+    if (hashMatch) {
+      openCategory(hashMatch[1], { scroll: true });
+    } else {
+      showBrowse();
+    }
+  }
+
+  var previewModalEl = document.getElementById('toolkitPreviewModal');
+  var previewFrame = document.getElementById('toolkitPreviewFrame');
+  var previewTitle = document.getElementById('toolkitPreviewTitle');
+  if (previewModalEl) {
+    document.querySelectorAll('[data-toolkit-preview]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!previewFrame || !window.bootstrap) return;
+        previewFrame.src = btn.getAttribute('data-toolkit-src') || '';
+        if (previewTitle) {
+          var label = btn.getAttribute('data-toolkit-title') || 'Preview';
+          previewTitle.innerHTML = '<i class="bx bx-show-alt" aria-hidden="true" style="vertical-align:-2px;color:var(--c-accent,#5249DF);"></i> ' + label;
+        }
+        window.bootstrap.Modal.getOrCreateInstance(previewModalEl).show();
+      });
+    });
+    previewModalEl.addEventListener('hidden.bs.modal', function () {
+      if (previewFrame) previewFrame.src = '';
+    });
+  }
+
+  // Limited-time / last-chance coupon UI
+  (function setupToolkitCoupon() {
+    var promo = document.querySelector('[data-toolkit-promo]');
+    if (!promo) return;
+    var countdownEl = promo.querySelector('[data-toolkit-countdown]');
+    var endsAt = promo.getAttribute('data-ends-at') || '';
+    function getCelebrateRoot() {
+      return document.querySelector('[data-toolkit-celebrate]');
+    }
+    function getConfettiLayer() {
+      var root = getCelebrateRoot();
+      return root ? root.querySelector('[data-toolkit-confetti]') : null;
+    }
+    function tick() {
+      if (!countdownEl || !endsAt) return;
+      var end = Date.parse(endsAt);
+      if (!end) { countdownEl.textContent = ''; return; }
+      var diff = end - Date.now();
+      if (diff <= 0) {
+        countdownEl.textContent = 'Expired';
+        return;
+      }
+      var s = Math.floor(diff / 1000);
+      var d = Math.floor(s / 86400); s -= d * 86400;
+      var h = Math.floor(s / 3600); s -= h * 3600;
+      var m = Math.floor(s / 60); s -= m * 60;
+      countdownEl.textContent = d > 0
+        ? (d + 'd ' + h + 'h left')
+        : (h + 'h ' + m + 'm ' + s + 's left');
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    function spawnConfetti() {
+      var confettiLayer = getConfettiLayer();
+      if (!confettiLayer) return;
+      var colors = ['#5249DF', '#0f766e', '#f59e0b', '#ec4899', '#38bdf8', '#22c55e', '#ef4444', '#a855f7'];
+      confettiLayer.innerHTML = '';
+      for (var i = 0; i < 110; i++) {
+        var piece = document.createElement('span');
+        piece.className = 'toolkit-confetti-piece';
+        piece.style.left = (Math.random() * 100) + '%';
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty('--tx', ((Math.random() * 180) - 90) + 'px');
+        piece.style.setProperty('--rot', ((Math.random() * 720) - 360) + 'deg');
+        piece.style.animationDelay = (Math.random() * 0.45) + 's';
+        piece.style.animationDuration = (1.4 + Math.random() * 1.1) + 's';
+        piece.style.width = (6 + Math.random() * 8) + 'px';
+        piece.style.height = (8 + Math.random() * 10) + 'px';
+        confettiLayer.appendChild(piece);
+      }
+    }
+
+    function showCelebrate(code, chargeFmt, mrpFmt) {
+      var celebrateRoot = getCelebrateRoot();
+      if (!celebrateRoot) return;
+      var codeEl = celebrateRoot.querySelector('[data-toolkit-celebrate-code]');
+      var chargeEl = celebrateRoot.querySelector('[data-toolkit-celebrate-charge]');
+      var mrpEl = celebrateRoot.querySelector('[data-toolkit-celebrate-mrp]');
+      if (codeEl) codeEl.textContent = code || '';
+      if (chargeEl) chargeEl.textContent = '₹' + (chargeFmt || '');
+      if (mrpEl) {
+        if (mrpFmt && mrpFmt !== chargeFmt) {
+          mrpEl.hidden = false;
+          mrpEl.textContent = '₹' + mrpFmt;
+        } else {
+          mrpEl.hidden = true;
+        }
+      }
+      celebrateRoot.hidden = false;
+      spawnConfetti();
+      try {
+        var clean = new URL(window.location.href);
+        clean.searchParams.delete('celebrate');
+        window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+      } catch (e) {}
+    }
+
+    function hideCelebrate() {
+      var celebrateRoot = getCelebrateRoot();
+      if (!celebrateRoot) return;
+      celebrateRoot.hidden = true;
+      var confettiLayer = getConfettiLayer();
+      if (confettiLayer) confettiLayer.innerHTML = '';
+    }
+
+    function wireCelebrate() {
+      var celebrateRoot = getCelebrateRoot();
+      if (!celebrateRoot || celebrateRoot.getAttribute('data-wired') === '1') return;
+      celebrateRoot.setAttribute('data-wired', '1');
+      celebrateRoot.querySelectorAll('[data-toolkit-celebrate-close]').forEach(function (btn) {
+        btn.addEventListener('click', hideCelebrate);
+      });
+      celebrateRoot.addEventListener('click', function (e) {
+        if (e.target === celebrateRoot) hideCelebrate();
+      });
+    }
+
+    wireCelebrate();
+    // Overlay markup may render after this script — bind again on next tick.
+    window.setTimeout(wireCelebrate, 0);
+
+    function maybeCelebrateFromPage() {
+      wireCelebrate();
+      if (promo.getAttribute('data-celebrate') === '1' && promo.getAttribute('data-coupon-applied') === '1') {
+        showCelebrate(
+          promo.getAttribute('data-applied-coupon') || '',
+          promo.getAttribute('data-charge') || promo.getAttribute('data-offer-price') || "{{ toolkit_price_fmt }}",
+          promo.getAttribute('data-mrp') || "{{ toolkit_mrp_fmt }}"
+        );
+      }
+    }
+    maybeCelebrateFromPage();
+    window.setTimeout(maybeCelebrateFromPage, 0);
+
+    var input = document.querySelector('[data-toolkit-coupon-input]');
+    var applyBtn = document.querySelector('[data-toolkit-coupon-apply]');
+    var msg = document.querySelector('[data-toolkit-coupon-msg]');
+    var applyUrl = "{{ toolkit_coupon_apply_url|default('') }}";
+    window.__toolkitApplyCoupon = null;
+    if (!input || !applyBtn || !applyUrl) return;
+
+    var appliedCode = ((promo && promo.getAttribute('data-applied-coupon')) || '').trim().toUpperCase();
+    var couponApplied = !!(promo && promo.getAttribute('data-coupon-applied') === '1' && appliedCode);
+
+    function csrf() {
+      var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+      if (el && el.value) return el.value;
+      var match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : '';
+    }
+
+    function setApplyEnabled(enabled, label) {
+      applyBtn.disabled = !enabled;
+      applyBtn.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+      if (label) applyBtn.textContent = label;
+    }
+
+    function syncApplyState() {
+      var code = (input.value || '').trim().toUpperCase();
+      if (couponApplied && code === appliedCode) {
+        setApplyEnabled(false, 'Applied');
+      } else {
+        setApplyEnabled(true, 'Apply');
+      }
+    }
+    syncApplyState();
+
+    function applyCoupon(opts) {
+      opts = opts || {};
+      var code = (input.value || '').trim().toUpperCase();
+      input.value = code;
+      if (!code) {
+        if (msg) {
+          msg.classList.add('is-error');
+          msg.textContent = 'Enter a coupon code.';
+        }
+        return Promise.resolve(false);
+      }
+      if (couponApplied && code === appliedCode) {
+        return Promise.resolve(true);
+      }
+      setApplyEnabled(false, 'Applying…');
+      return fetch(applyUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ coupon_code: code })
+      }).then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.data.success) {
+            if (msg) {
+              msg.classList.add('is-error');
+              msg.textContent = (res.data && res.data.error) || 'Could not apply coupon.';
+            }
+            setApplyEnabled(true, 'Apply');
+            return false;
+          }
+          appliedCode = code;
+          couponApplied = true;
+          setApplyEnabled(false, 'Applied');
+          var next = new URL(window.location.href);
+          next.searchParams.set('celebrate', '1');
+          if (opts.openPay) next.searchParams.set('pay', '1');
+          // Reload so Buy Now / Razorpay amount matches the discounted price.
+          window.location.href = next.pathname + '?' + next.searchParams.toString() + next.hash;
+          return true;
+        }).catch(function () {
+          if (msg) {
+            msg.classList.add('is-error');
+            msg.textContent = 'Could not apply coupon. Try again.';
+          }
+          setApplyEnabled(true, 'Apply');
+          return false;
+        });
+    }
+
+    window.__toolkitApplyCoupon = applyCoupon;
+    applyBtn.addEventListener('click', function () { applyCoupon({}); });
+    input.addEventListener('input', syncApplyState);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!applyBtn.disabled) applyCoupon({});
+      }
+    });
+  })();
+})();
+</script>
+
+{% if offer_purchase and payment %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function () {
+  function csrf() {
+    var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (input && input.value) return input.value;
+    var match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+  var options = {
+    key: "{{ razorpay_key }}",
+    amount: "{{ payment.amount }}",
+    currency: "INR",
+    name: "TopTeen",
+    description: "Counselor Toolkit{% if toolkit_offer and toolkit_offer.applied_coupon %} ({{ toolkit_offer.applied_coupon }}){% endif %}",
+    order_id: "{{ payment.id }}",
+    handler: function (response) {
+      fetch("{{ url('counselor:update_toolkit_payment') }}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrf(),
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        body: JSON.stringify({
+          payment_id: {{ payment_record_id|default(0) }},
+          gateway_payment_id: response.razorpay_payment_id,
+          gateway_order_id: response.razorpay_order_id,
+          gateway_signature: response.razorpay_signature
+        })
+      }).then(function (r) { return r.json(); }).then(function (data) {
+        if (data.success) {
+          window.location.href = "{{ toolkit_url }}?paid=1";
+        } else {
+          window.alert(data.error || "Payment could not be verified.");
+        }
+      }).catch(function () {
+        window.alert("Payment was received, but confirmation failed. Please refresh or contact support.");
+      });
+    },
+    theme: { color: "#5249DF" }
+  };
+  var checkout = new Razorpay(options);
+  var btn = document.getElementById("toolkit-pay-btn");
+  var promo = document.querySelector('[data-toolkit-promo]');
+  var autoApply = promo && promo.getAttribute('data-auto-apply') === '1';
+  var alreadyApplied = promo && promo.getAttribute('data-coupon-applied') === '1';
+
+  function openCheckout() { checkout.open(); }
+
+  if (btn) {
+    btn.addEventListener("click", function () {
+      if (alreadyApplied || !autoApply || typeof window.__toolkitApplyCoupon !== 'function') {
+        openCheckout();
+        return;
+      }
+      var input = document.querySelector('[data-toolkit-coupon-input]');
+      var code = input ? (input.value || '').trim() : '';
+      if (!code) {
+        openCheckout();
+        return;
+      }
+      // Forgot Apply — apply active coupon, then reopen payment at offer price.
+      window.__toolkitApplyCoupon({ openPay: true });
+    });
+  }
+
+  {% if toolkit_open_pay %}
+  window.setTimeout(openCheckout, 450);
+  {% endif %}
+})();
+</script>
+{% endif %}
+{% endblock %}

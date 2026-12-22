@@ -18,7 +18,7 @@ PARENTS_CACHE_ALIAS = "parents"
 PARENT_DASH_TTL = 120  # 2 minutes
 PARENT_CATALOG_TTL = 120
 PARENT_DASH_LOCK_TTL = 30
-CACHE_VERSION = "v1"
+CACHE_VERSION = "v2"
 
 
 def _parents_cache():

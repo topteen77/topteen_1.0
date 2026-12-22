@@ -79,6 +79,33 @@ class StudentClassFilter(admin.SimpleListFilter):
         ).distinct()
 
 
+class StudentIntakeSessionFilter(admin.SimpleListFilter):
+    """Filter students by enrolled intake session."""
+
+    title = 'Intake session'
+    parameter_name = 'intake_session'
+
+    def lookups(self, request, model_admin):
+        try:
+            from institute.models import AcademicSession
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return []
+            return [
+                (session.code, '%s%s' % (session.code, ' · Current' if session.is_current else ''))
+                for session in AcademicSession.objects.filter(is_active=True).order_by('-code')
+            ]
+        except Exception:
+            return []
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return queryset.filter(intakes__academic_session__code=value).distinct()
+
+
 def _record_manual_cash_skilllab_payment(user, course, amount=None, remark=None, staff_user=None):
     """
     Record an offline cash payment and activate Skill Lab course access.
@@ -646,12 +673,30 @@ class UserAdmin(admin.ModelAdmin):
             except ValueError:
                 idx = 3
             display.insert(idx, 'student_class')
+            try:
+                from institute.session_utils import intake_session_enabled
+
+                if intake_session_enabled() and 'student_intake' not in display:
+                    display.insert(display.index('student_class') + 1, 'student_intake')
+            except Exception:
+                pass
         return display
 
     def get_list_filter(self, request):
         filters = list(self.list_filter)
         if self._is_student_filter_active(request) and StudentClassFilter not in filters:
             filters.append(StudentClassFilter)
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if (
+                self._is_student_filter_active(request)
+                and intake_session_enabled()
+                and StudentIntakeSessionFilter not in filters
+            ):
+                filters.append(StudentIntakeSessionFilter)
+        except Exception:
+            pass
         return filters
 
     def _listing_url(self, url_name, params):
@@ -727,6 +772,22 @@ class UserAdmin(admin.ModelAdmin):
                     return '%s (%s)' % (label, cas.stream)
                 return label
         return '—'
+
+    @admin.display(description='Intake session')
+    def student_intake(self, obj):
+        try:
+            from institute.intake_service import intake_display_for_user
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return '—'
+            info = intake_display_for_user(obj)
+            if not info.get('session'):
+                return '—'
+            status = info.get('status_label') or (info.get('status') or '').replace('_', ' ').title()
+            return ('%s · %s' % (info['session'], status)).strip(' ·')
+        except Exception:
+            return '—'
 
     def admin_password_reset(self, obj):
         if not obj or not obj.pk:

@@ -1,11 +1,16 @@
 
 from django.urls import path, re_path
-from . import views
+from . import toolkit_views, views
 
 app_name="counselor"
 
 urlpatterns = [
     path("counselor_dashboard/<int:coun_id>/",views.CounselorDashboard,name="CounselorDashboardView"),
+    path("toolkit/buy/", toolkit_views.toolkit_buy_start, name="toolkit_buy"),
+    path("toolkit/<int:coun_id>/", toolkit_views.counselor_toolkit, name="toolkit"),
+    path("toolkit/file/<int:resource_id>/", toolkit_views.counselor_toolkit_file, name="toolkit_file"),
+    path("toolkit/payment/update/", toolkit_views.update_counselor_toolkit_payment, name="update_toolkit_payment"),
+    path("toolkit/coupon/apply/", toolkit_views.apply_toolkit_coupon, name="apply_toolkit_coupon"),
     path("counselor_dashboard/<int:coun_id>/<slug:section>/", views.CounselorDashboardSection, name="CounselorDashboardSection"),
     path("Counselor_Course_payment/",views.CounselorCoursepayment,name="CounselorCoursepayment"),
     path("Counselor_Course_detail/", views.CounselorCourseDetailView.as_view(), name="counselor_course_detail"),

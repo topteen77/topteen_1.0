@@ -29,6 +29,11 @@ SECRET_KEY = config('SECRET_KEY', default='(&yw*5eqsx-tkz^&kvlxx8donayimg&kee=*1
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
+# Local/dev admin bootstrap (deploy.sh ensure_local_admin). Do not use weak values in production.
+ENSURE_LOCAL_ADMIN = config('ENSURE_LOCAL_ADMIN', default=False, cast=bool)
+LOCAL_ADMIN_EMAIL = config('LOCAL_ADMIN_EMAIL', default='admin@topteen.careers')
+LOCAL_ADMIN_PASSWORD = config('LOCAL_ADMIN_PASSWORD', default='Admin@12345')
+LOCAL_ADMIN_NAME = config('LOCAL_ADMIN_NAME', default='Local Admin')
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,testserver,www.topteen.in,test.topteen.in').split(',')
 # Dev tunnels (iPhone Safari testing when LAN/AP isolation blocks http://10.x:8002)
@@ -1210,6 +1215,8 @@ ICICI_EAZYPAY_PAYMENT_SUCESS_RESPONSE_CODE = config('ICICI_EAZYPAY_PAYMENT_SUCES
 STREAM_SORTER_TEST_AMOUNT = config('STREAM_SORTER_TEST_AMOUNT', default=999, cast=int)
 CAREER_DIRECTION_TEST_AMOUNT = config('CAREER_DIRECTION_TEST_AMOUNT', default=999, cast=int)
 ENABLE_PSYCHOMETRIC_PACKAGES = config('ENABLE_PSYCHOMETRIC_PACKAGES', default=False, cast=bool)
+# Keep production student/result views on the old tables until manual testing is done.
+INTAKE_SESSION_ENABLED = config('INTAKE_SESSION_ENABLED', default=False, cast=bool)
 
 LOGO_URL="https://topteen.in/static/images/logos/topteen-logo-with-text.png"
 TOPTEEN_EMAIL_LOGO_URL = config(

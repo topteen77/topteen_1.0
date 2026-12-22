@@ -187,6 +187,19 @@
   .forgot-password:hover {
     text-decoration: underline;
   }
+
+  .counselor-demo-wrap {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid #e8e8ef;
+  }
+  .counselor-demo-wrap .demo-credentials-section {
+    margin-top: 0 !important;
+  }
+  .counselor-demo-wrap .demo-credential-card {
+    border-color: #c7c3f5 !important;
+    background: linear-gradient(180deg, #f7f6ff, #ffffff) !important;
+  }
 </style>
 {% endblock %}
 
@@ -247,7 +260,9 @@
             <p>Need help? <a href="{{ url('core:contactus') }}">Contact Support</a></p>
           </div>
 
-          {% include 'template20/includes/demo_credentials.html' %}
+          <div class="counselor-demo-wrap">
+            {% include 'template20/includes/demo_credentials.html' %}
+          </div>
         </div>
       </div>
     </div>

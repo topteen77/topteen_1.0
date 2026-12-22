@@ -10,6 +10,7 @@
   {% elif (ttv2_page|default('dashboard')) == 'counselors' %}
     {% include "template_v2/institute/pages/institute_group_counselors_page.html" %}
   {% elif (ttv2_page|default('dashboard')) == 'students' %}
+    {% include "template_v2/includes/ttv2_viewing_institute_bar.html" %}
     {% set ttv2_students_role = 'institute_group' %}
     {% set ttv2_students_table_config = {
       'show_stream': True,

@@ -191,6 +191,17 @@
               <button type="button" class="id-filter-close" id="idFilterCloseBtn" aria-label="Close filters">
                 <i class='bx bx-x'></i>
               </button>
+              {% if intake_sessions is defined and intake_sessions %}
+              <div class="col-6 col-md-6 col-lg-2">
+                <label for="intake_session" class="form-label mb-1">Intake session</label>
+                <select name="intake_session" id="intake_session" class="form-control custom-input" aria-label="Intake session">
+                  <option value="all" {% if request.GET.get('intake_session') == 'all' %}selected{% endif %}>All sessions</option>
+                  {% for session in intake_sessions %}
+                  <option value="{{ session.code }}" {% if (request.GET.get('intake_session') or current_intake_session) == session.code %}selected{% endif %}>{{ session.code }}{% if session.is_current %} · Current{% endif %}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              {% endif %}
               <div class="col-6 col-md-6 col-lg-2">
                 <label for="classes" class="form-label mb-1">All Classes</label>
                 <select name="class_and_section" id="classes" class="form-control custom-input">

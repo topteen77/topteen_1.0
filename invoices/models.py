@@ -69,6 +69,7 @@ class InvoiceConfiguration(BaseModel):
             PaymentObjectType.PYSCHOMETRICTESTDETAIL: 'Psychometric Test',
             PaymentObjectType.SKILLLABCOURSE: 'Skill Lab Course',
             PaymentObjectType.COUNSELOR: 'Career Counsellor Course',
+            PaymentObjectType.COUNSELOR_TOOLKIT: 'Counselor Toolkit',
         }.get(obj_type, 'Service')
 
 

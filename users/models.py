@@ -316,6 +316,30 @@ class User(BaseModel,AbstractBaseUser, PermissionsMixin):
 
         return student_class_display(self)
 
+    def get_display_intake_label(self):
+        """Current intake session code, blank when intake display is off."""
+        try:
+            from institute.intake_service import intake_display_for_user
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return ""
+            return intake_display_for_user(self).get("session") or "Not set"
+        except Exception:
+            return ""
+
+    def get_display_intake_status(self):
+        """Current intake status label, blank when intake display is off."""
+        try:
+            from institute.intake_service import intake_display_for_user
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return ""
+            return intake_display_for_user(self).get("status_label") or ""
+        except Exception:
+            return ""
+
     def get_display_school_name(self):
         """Profile school name, or the institute this student was uploaded to."""
         from core.psychometric_grade import student_school_display
