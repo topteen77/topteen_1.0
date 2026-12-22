@@ -68,15 +68,35 @@ def latest_intake_for_user(user):
     )
 
 
-def intake_status_label(status) -> str:
-    raw = (status or "").strip()
-    if not raw:
+def intake_status_label(status, session_code="", is_current_session=None) -> str:
+    raw = (status or "").strip().lower()
+    if is_current_session is None:
+        is_current_session = raw == "current" or (
+            bool(session_code) and session_code == current_session_code()
+        )
+    if not raw and not session_code:
         return ""
-    return raw.replace("_", " ").title()
+    label = "Current session" if is_current_session else "Previous session"
+    if raw == "not_confirmed":
+        return label + " · Not confirmed"
+    return label
 
 
-def intake_display_for_user(user) -> dict:
-    intake = current_intake_for_user(user) or latest_intake_for_user(user)
+def intake_for_display(user, session_code=None):
+    if not user or not getattr(user, "pk", None):
+        return None
+    code = (session_code or "").strip()
+    if code and code != "all":
+        return (
+            StudentIntake.objects.filter(student=user, academic_session__code=code)
+            .select_related("academic_session", "class_and_section", "institute")
+            .first()
+        )
+    return current_intake_for_user(user) or latest_intake_for_user(user)
+
+
+def intake_display_for_user(user, session_code=None) -> dict:
+    intake = intake_for_display(user, session_code)
     if intake is None:
         return {
             "session": "",
@@ -85,18 +105,78 @@ def intake_display_for_user(user) -> dict:
             "class_label": "",
             "label": "",
         }
-    session_code = getattr(intake.academic_session, "code", "") or ""
+    session_code_value = getattr(intake.academic_session, "code", "") or ""
     status = intake.status or ""
     class_label = (intake.class_label or "").strip()
-    status_label = intake_status_label(status)
-    bits = [part for part in (class_label, session_code, status_label) if part]
+    is_current_session = bool(
+        getattr(intake.academic_session, "is_current", False)
+        or session_code_value == current_session_code()
+    )
+    status_label = intake_status_label(
+        status, session_code_value, is_current_session=is_current_session
+    )
+    bits = [part for part in (class_label, session_code_value, status_label) if part]
     return {
-        "session": session_code,
+        "session": session_code_value,
         "status": status,
         "status_label": status_label,
         "class_label": class_label,
         "label": " · ".join(bits),
     }
+
+
+def attach_intake_display(student_managements, session_code=None):
+    """Put enrolled session + current/previous label on each roster row."""
+    if not intake_session_enabled():
+        return
+    rows = list(student_managements or [])
+    user_ids = [sm.student_id for sm in rows if getattr(sm, "student_id", None)]
+    if not user_ids:
+        return
+    intakes = (
+        StudentIntake.objects.filter(student_id__in=user_ids)
+        .select_related("academic_session")
+        .order_by("-academic_session__code", "-id")
+    )
+    by_user = {}
+    for intake in intakes:
+        by_user.setdefault(intake.student_id, []).append(intake)
+    selected = (session_code or "").strip()
+    current_code = current_session_code()
+    for sm in rows:
+        chosen = None
+        options = by_user.get(getattr(sm, "student_id", None), [])
+        if selected and selected != "all":
+            chosen = next(
+                (
+                    item
+                    for item in options
+                    if getattr(item.academic_session, "code", "") == selected
+                ),
+                None,
+            )
+        if chosen is None:
+            chosen = next(
+                (
+                    item
+                    for item in options
+                    if getattr(item.academic_session, "is_current", False)
+                    or getattr(item.academic_session, "code", "") == current_code
+                ),
+                None,
+            ) or (options[0] if options else None)
+        if chosen is None:
+            sm.intake_session_label = "Not set"
+            sm.intake_session_status = ""
+            continue
+        code = getattr(chosen.academic_session, "code", "") or ""
+        is_current_session = bool(
+            getattr(chosen.academic_session, "is_current", False) or code == current_code
+        )
+        sm.intake_session_label = code or "Not set"
+        sm.intake_session_status = intake_status_label(
+            chosen.status, code, is_current_session=is_current_session
+        )
 
 
 def student_needs_intake_confirmation(user) -> bool:

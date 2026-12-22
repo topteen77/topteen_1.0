@@ -273,7 +273,7 @@
             {% if intake_sessions is defined and intake_sessions %}
             <td>
               {% if ts and ts.display_intake_label() %}
-                <span class="ttv2-session-chip">{{ ts.display_intake_label() }}</span>
+                <span class="ttv2-session-chip{% if ts.display_intake_status() and 'Previous' in ts.display_intake_status() %} ttv2-session-chip--previous{% endif %}">{{ ts.display_intake_label() }}</span>
                 {% if ts.display_intake_status() %}
                   <span class="text-muted small">{{ ts.display_intake_status() }}</span>
                 {% endif %}

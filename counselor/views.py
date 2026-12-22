@@ -3821,6 +3821,17 @@ def _get_counselor_student_table_ajax(request, counselor, coun_id):
         'ttv2_followup_save_url': reverse("counselor:save_follow_up", args=[coun_id]),
         'ttv2_students_role': 'counselor',
     }
+    try:
+        from institute.intake_service import attach_intake_display
+        from institute.session_utils import intake_session_enabled
+
+        if intake_session_enabled():
+            attach_intake_display(
+                context.get("students") or [],
+                (request.GET.get("intake_session") or "").strip() or None,
+            )
+    except Exception:
+        pass
     
     if template_version == "v2":
         display = (request.GET.get("display") or "").strip().lower() or "cards"

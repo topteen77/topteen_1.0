@@ -1500,6 +1500,19 @@ def apply_student_table_display_enrichment(request, ctx):
         ctx["results_data"] = results_data
     except Exception:
         pass
+    try:
+        from institute.intake_service import attach_intake_display
+        from institute.session_utils import intake_session_enabled
+
+        if intake_session_enabled():
+            selected = (request.GET.get("intake_session") or "").strip()
+            attach_intake_display(ctx.get("students") or [], selected or None)
+            ctx["intake_sessions"] = ctx.get("intake_sessions") or _intake_sessions_for_filter()
+            ctx["current_intake_session"] = (
+                ctx.get("current_intake_session") or _current_intake_session_for_filter()
+            )
+    except Exception:
+        pass
 
 
 def _ttv2_counselor_dropdown_row(
@@ -3426,6 +3439,7 @@ class MarketingGroupDashboardView(TemplateView):
             ctx["unique_streams"] = get_unique_streams_by_role(request.user, sm_scope)
             ctx["intake_sessions"] = _intake_sessions_for_filter()
             ctx["current_intake_session"] = _current_intake_session_for_filter()
+            ctx["institute"] = _resolve_dashboard_institute_from_request(request)
         if ctx["ttv2_page"] == "credits":
             group_admin = request.user
             _scoped_cr = (
@@ -4337,6 +4351,7 @@ class InstituteGroupDashboardView(TemplateView):
             ctx["unique_streams"] = get_unique_streams_by_role(request.user, sm_scope)
             ctx["intake_sessions"] = _intake_sessions_for_filter()
             ctx["current_intake_session"] = _current_intake_session_for_filter()
+            ctx["institute"] = _resolve_dashboard_institute_from_request(request)
         from institute.tieup_billing import attach_group_tieup_payment_ctx
 
         status_filter = None
@@ -5448,6 +5463,8 @@ class InstituteDashboardView(TemplateView):
                             "email": getattr(u, "email", None) or "",
                             "class": getattr(cas, "class_and_section", None) or "",
                             "stream": getattr(cas, "stream", None) or "",
+                            "session": sm.display_intake_label() if hasattr(sm, "display_intake_label") else "",
+                            "session_status": sm.display_intake_status() if hasattr(sm, "display_intake_status") else "",
                         }
                     )
                 ttv2_unassigned_rows = unassigned_rows
