@@ -447,6 +447,34 @@ class StudentManagement(BaseModel):
 
         return student_class_display(self.student, self)
 
+    def display_intake_label(self):
+        try:
+            from institute.intake_service import intake_display_for_user
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled() or not self.student_id:
+                return ""
+            attached = getattr(self, "intake_session_label", None)
+            if attached:
+                return attached
+            return intake_display_for_user(self.student).get("session") or "Not set"
+        except Exception:
+            return ""
+
+    def display_intake_status(self):
+        try:
+            from institute.intake_service import intake_display_for_user
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled() or not self.student_id:
+                return ""
+            attached = getattr(self, "intake_session_status", None)
+            if attached is not None:
+                return attached
+            return intake_display_for_user(self.student).get("status_label") or ""
+        except Exception:
+            return ""
+
     def get_psychometric_result(self):
         return PsychometricTestResult.objects.filter(assessment__central_test_candidate__user=self.student)
 
@@ -670,3 +698,162 @@ class InstituteTieUpLineItem(BaseModel):
 
     def __str__(self):
         return f"{self.get_product_type_display()} x{self.quantity}"
+
+
+class AcademicSession(BaseModel):
+    """Master list of intake years. Codes are stored only as YYYY-YY, for example 2026-27."""
+
+    code = models.CharField(max_length=16, unique=True, db_index=True)
+    name = models.CharField(max_length=32)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    is_current = models.BooleanField(default=False, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ("-code",)
+        verbose_name = "Academic session"
+        verbose_name_plural = "Academic sessions"
+
+    def clean(self):
+        from institute.session_utils import normalize_session_code, session_dates_for_code
+
+        super().clean()
+        self.code = normalize_session_code(self.code or self.name)
+        if not (self.name or "").strip():
+            self.name = self.code
+        if not self.start_date or not self.end_date:
+            self.start_date, self.end_date = session_dates_for_code(self.code)
+
+    def save(self, *args, **kwargs):
+        from institute.session_utils import normalize_session_code, session_dates_for_code
+
+        self.code = normalize_session_code(self.code or self.name)
+        if not (self.name or "").strip():
+            self.name = self.code
+        if not self.start_date or not self.end_date:
+            self.start_date, self.end_date = session_dates_for_code(self.code)
+        super().save(*args, **kwargs)
+        if self.is_current:
+            AcademicSession.objects.filter(is_current=True).exclude(pk=self.pk).update(is_current=False)
+
+    def __str__(self):
+        return self.name or self.code
+
+
+class StudentIntake(BaseModel):
+    """
+    One student in one academic session.
+
+    Live pages keep reading StudentManagement / UserProfile until
+    INTAKE_SESSION_ENABLED is turned on after manual testing.
+    """
+
+    STATUS_CURRENT = "current"
+    STATUS_OLD = "old"
+    STATUS_NOT_CONFIRMED = "not_confirmed"
+    STATUS_CHOICES = (
+        (STATUS_CURRENT, "Current"),
+        (STATUS_OLD, "Old"),
+        (STATUS_NOT_CONFIRMED, "Not confirmed"),
+    )
+
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="intakes",
+    )
+    institute = models.ForeignKey(
+        Institute,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="student_intakes",
+    )
+    academic_session = models.ForeignKey(
+        AcademicSession,
+        on_delete=models.PROTECT,
+        related_name="student_intakes",
+    )
+    student_management = models.ForeignKey(
+        StudentManagement,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="intakes",
+    )
+    class_and_section = models.ForeignKey(
+        ClassAndSection,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="student_intakes",
+    )
+    class_label = models.CharField(max_length=100, blank=True, default="")
+    education_audience = models.CharField(
+        max_length=32,
+        choices=choices.EducationAudience.CHOICES,
+        default=choices.EducationAudience.SCHOOL,
+        db_index=True,
+    )
+    school_name = models.CharField(max_length=250, blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_OLD,
+        db_index=True,
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-academic_session__code", "id")
+        unique_together = ("student", "academic_session")
+        indexes = [
+            models.Index(fields=["academic_session", "status"]),
+            models.Index(fields=["student", "status"]),
+        ]
+        verbose_name = "Student intake"
+        verbose_name_plural = "Student intakes"
+
+    def __str__(self):
+        return f"{self.student_id} · {self.academic_session_id} · {self.class_label or self.education_audience}"
+
+
+class PsychometricAttempt(BaseModel):
+    """One dated attempt of one psychometric test inside one intake."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="psychometric_attempts",
+    )
+    intake = models.ForeignKey(
+        StudentIntake,
+        on_delete=models.CASCADE,
+        related_name="attempts",
+    )
+    academic_session = models.ForeignKey(
+        AcademicSession,
+        on_delete=models.PROTECT,
+        related_name="psychometric_attempts",
+    )
+    test_key = models.CharField(max_length=80, db_index=True)
+    test_label = models.CharField(max_length=120, blank=True, default="")
+    attempt_number = models.PositiveIntegerField(default=1)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    is_completed = models.BooleanField(default=False, db_index=True)
+    source_model = models.CharField(max_length=40, blank=True, default="")
+    source_id = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-completed_at", "-attempt_number", "-id")
+        unique_together = ("intake", "test_key", "attempt_number")
+        indexes = [
+            models.Index(fields=["user", "academic_session", "test_key"]),
+        ]
+        verbose_name = "Psychometric attempt"
+        verbose_name_plural = "Psychometric attempts"
+
+    def __str__(self):
+        return f"{self.user_id} · {self.test_key} · attempt {self.attempt_number}"

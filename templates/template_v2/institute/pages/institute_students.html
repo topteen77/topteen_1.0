@@ -7,6 +7,37 @@
         <p class="ttv2-sp-sub mb-0">
           Student view — search by name, class, email, then refine with filters.
         </p>
+        {% set _scope_role = ttv2_students_role|default('') %}
+        {% set _scope_slug = (request.GET.get('institute_slug') or '')|trim %}
+        {% set _scope = namespace(name='') %}
+        {% if institute is defined and institute and institute.name %}
+          {% set _scope.name = institute.name %}
+        {% elif _scope_slug %}
+          {% for ii in (ttv2_quicklink_institutes|default([])) %}
+            {% if ii.slug == _scope_slug %}
+              {% set _scope.name = ii.name %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+        {% set _scope_name = _scope.name %}
+        {% if _scope_role in ('marketing_group', 'institute_group') %}
+        <div class="ttv2-student-scope mt-2">
+          <span class="ttv2-student-scope-label">School</span>
+          <strong>{% if _scope_name %}{{ _scope_name }}{% else %}All schools{% endif %}</strong>
+          {% if intake_sessions is defined and intake_sessions %}
+            {% set _shown_session = request.GET.get('intake_session') or current_intake_session %}
+            <span class="ttv2-student-scope-session" data-ttv2-scope-session data-current-session="{{ current_intake_session }}">
+              Session {% if _shown_session == 'all' %}all sessions{% else %}{{ _shown_session }}{% if _shown_session == current_intake_session %} · Current{% endif %}{% endif %}
+            </span>
+          {% endif %}
+        </div>
+        {% elif intake_sessions is defined and intake_sessions %}
+        <div class="ttv2-student-scope mt-2">
+          {% set _shown_session = request.GET.get('intake_session') or current_intake_session %}
+          <span class="ttv2-student-scope-label">Session</span>
+          <strong data-ttv2-scope-session data-current-session="{{ current_intake_session }}">{% if _shown_session == 'all' %}All sessions{% else %}{{ _shown_session }}{% if _shown_session == current_intake_session %} · Current{% endif %}{% endif %}</strong>
+        </div>
+        {% endif %}
       </div>
       {% if ttv2_students_role is defined and ttv2_students_role in ('marketing_group', 'institute_group') %}
         {% set _upload_ns = namespace(matric=false, postmatric=false, higher_ed=false, seen=false) %}
@@ -236,6 +267,14 @@
                         data-credits-remaining="{{ ii.credits_remaining|default(0) }}">
                   {{ ii.name }}{% if ii.credits_remaining is defined %} — {{ ii.credits_remaining }} credits left{% endif %}
                 </option>
+              {% endfor %}
+            </select>
+            {% endif %}
+            {% if intake_sessions is defined and intake_sessions %}
+            <select name="intake_session" id="intake_session" class="form-control custom-input" aria-label="Intake session">
+              <option value="all" {% if request.GET.get('intake_session') == 'all' %}selected{% endif %}>Session: all</option>
+              {% for session in intake_sessions %}
+              <option value="{{ session.code }}" {% if (request.GET.get('intake_session') or current_intake_session) == session.code %}selected{% endif %}>Session: {{ session.code }}{% if session.is_current %} · Current{% endif %}</option>
               {% endfor %}
             </select>
             {% endif %}

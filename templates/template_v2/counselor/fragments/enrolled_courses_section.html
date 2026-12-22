@@ -1,3 +1,7 @@
+{% set _all = enrolled_courses|default([]) %}
+{% set enrolled_only = _all|selectattr('enrolled')|list %}
+{% set available_only = _all|rejectattr('enrolled')|list %}
+
 <div class="ttv2-card ttv2-enrolled-courses-card">
   <div class="ttv2-enrolled-courses-head">
     <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true">
@@ -9,9 +13,9 @@
     </div>
   </div>
 
-  {% if enrolled_courses %}
+  {% if enrolled_only %}
     <div class="ttv2-enrolled-courses-list">
-      {% for c in enrolled_courses %}
+      {% for c in enrolled_only %}
         {% set _progress = c.progress_pct|default(0) %}
         {% set _cta = c.cta|default('Start') %}
         {% set _is_complete = _progress >= 100 or _cta == 'Completed' %}
@@ -26,7 +30,7 @@
           <div class="ttv2-course-card__content">
             <div class="ttv2-course-card__top">
               <h3 class="ttv2-course-card__title" title="{{ c.title }}">{{ c.title }}</h3>
-              <span class="ttv2-course-card__tag">{% if c.enrolled %}Career counseling{% else %}Not enrolled yet{% endif %}</span>
+              <span class="ttv2-course-card__tag">Career counseling</span>
             </div>
             <div class="ttv2-course-card__progress">
               <div class="ttv2-course-card__progress-head">
@@ -55,9 +59,9 @@
                 <span>Completed</span>
               </span>
             {% else %}
-              <a href="{% if c.enrolled %}{{ c.start_url }}{% else %}{{ c.enroll_url }}{% endif %}"
+              <a href="{{ c.start_url }}"
                  class="ttv2-course-action ttv2-course-action--primary">
-                <i class="bx {% if _cta == 'Enroll' %}bx-user-plus{% elif _cta == 'Resume' %}bx-play-circle{% else %}bx-play{% endif %}" aria-hidden="true"></i>
+                <i class="bx {% if _cta == 'Resume' %}bx-play-circle{% else %}bx-play{% endif %}" aria-hidden="true"></i>
                 <span>{{ _cta }}</span>
               </a>
             {% endif %}
@@ -75,6 +79,148 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="ttv2-enrolled-courses-empty">No courses found.</div>
+    <div class="ttv2-enrolled-courses-empty">You have not enrolled in a counselor course yet.</div>
   {% endif %}
 </div>
+
+{% if available_only %}
+<div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;">
+  <div class="ttv2-enrolled-courses-head">
+    <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(15,118,110,.12);color:#0f766e;">
+      <i class="bx bx-gift"></i>
+    </div>
+    <div class="ttv2-enrolled-courses-head__text">
+      <h2 class="ttv2-enrolled-courses-title">Available to enroll</h2>
+      <p class="ttv2-enrolled-courses-sub">Enroll in the counselor course — the Counselor Toolkit unlocks free with it.</p>
+    </div>
+  </div>
+
+  <div class="ttv2-enrolled-courses-list">
+    {% for c in available_only %}
+      <article class="ttv2-course-card">
+        <div class="ttv2-course-card__thumb" aria-hidden="true">
+          <img src="{{ static('images_new/counselor/cc-detail-img.png') }}" alt="" loading="lazy" />
+        </div>
+
+        <div class="ttv2-course-card__content">
+          <div class="ttv2-course-card__top">
+            <h3 class="ttv2-course-card__title" title="{{ c.title }}">{{ c.title }}</h3>
+            <span class="ttv2-course-card__tag">Not enrolled yet</span>
+          </div>
+          <p style="margin:.35rem 0 0;font-size:13px;color:#5b677a;line-height:1.4;">
+            Get certified counselor training and unlock the full Counselor Toolkit at no extra cost.
+          </p>
+        </div>
+
+        <div class="ttv2-course-card__actions">
+          <a href="{{ c.curriculum_url }}" class="ttv2-course-action ttv2-course-action--curriculum">
+            <i class="bx bx-list-ul" aria-hidden="true"></i>
+            <span>Curriculum</span>
+          </a>
+          <a href="{{ c.enroll_url }}"
+             class="ttv2-course-action ttv2-course-action--primary">
+            <i class="bx bx-user-plus" aria-hidden="true"></i>
+            <span>Enroll</span>
+          </a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if not has_toolkit_access %}
+{% set _tk_icons = ['bx-compass','bx-message-rounded-dots','bx-brain','bx-map-alt','bx-layer','bx-edit','bx-group','bx-trip','bx-book-bookmark'] %}
+{% set _tk_sections = (toolkit_index.sections if toolkit_index and toolkit_index.sections else []) %}
+{% set _tk_count = (toolkit_index.resource_count if toolkit_index and toolkit_index.resource_count else 162) %}
+<div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;">
+  <div class="ttv2-enrolled-courses-head">
+    <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(82,73,223,.12);color:#5249DF;">
+      <i class="bx bx-briefcase-alt-2"></i>
+    </div>
+    <div class="ttv2-enrolled-courses-head__text">
+      <h2 class="ttv2-enrolled-courses-title">Counselor Toolkit</h2>
+      <p class="ttv2-enrolled-courses-sub">
+        {{ _tk_count }} ready-to-use PDFs for sessions — buy standalone, or unlock free with the course above.
+      </p>
+    </div>
+  </div>
+
+  <div class="ttv2-enrolled-courses-list">
+    <article class="ttv2-course-card">
+      <div class="ttv2-course-card__thumb" aria-hidden="true" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#5249DF,#3b34b0);">
+        <i class="bx bx-folder-open" style="font-size:2rem;color:#fff;"></i>
+      </div>
+
+      <div class="ttv2-course-card__content">
+        <div class="ttv2-course-card__top">
+          <h3 class="ttv2-course-card__title">Unlock Counselor Toolkit</h3>
+          <span class="ttv2-course-card__tag">Not unlocked</span>
+        </div>
+        <p style="margin:.35rem 0 0;font-size:13px;color:#5b677a;line-height:1.4;">
+          {% if toolkit_price_fmt %}
+            Toolkit only from ₹{{ toolkit_price_fmt }}{% if toolkit_mrp_fmt and toolkit_mrp_fmt != toolkit_price_fmt %} <span style="text-decoration:line-through;opacity:.65;">₹{{ toolkit_mrp_fmt }}</span>{% endif %}.
+          {% else %}
+            Buy the toolkit alone if you do not need the full counselor course.
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="ttv2-course-card__actions">
+        <a href="{{ toolkit_url }}"
+           class="ttv2-course-action ttv2-course-action--primary">
+          <i class="bx bx-cart-alt" aria-hidden="true"></i>
+          <span>Buy Toolkit</span>
+        </a>
+      </div>
+    </article>
+  </div>
+</div>
+
+<div class="ttv2-card ttv2-enrolled-courses-card" style="margin-top:1rem;" data-toolkit-inside="1">
+  <div class="ttv2-enrolled-courses-head">
+    <div class="ttv2-enrolled-courses-head__icon" aria-hidden="true" style="background:rgba(82,73,223,.12);color:#5249DF;">
+      <i class="bx bx-library"></i>
+    </div>
+    <div class="ttv2-enrolled-courses-head__text">
+      <h2 class="ttv2-enrolled-courses-title">Inside the Counselor Toolkit</h2>
+      <p class="ttv2-enrolled-courses-sub">Preview the categories you unlock. PDF files open after toolkit purchase or course enrollment.</p>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.5rem;margin-top:13px;">
+    {% if _tk_sections %}
+      {% for section in _tk_sections %}
+      {% set ico = _tk_icons[(loop.index0 % 9)] %}
+      <div style="display:flex;gap:.55rem;align-items:flex-start;padding:.65rem .7rem;border:1px solid #e8ecf2;border-radius:12px;background:#fafbff;">
+        <i class="bx {{ ico }}" aria-hidden="true" style="color:#5249DF;font-size:1.15rem;margin-top:1px;"></i>
+        <div>
+          <strong style="display:block;font-size:13px;color:#142033;line-height:1.25;">{{ section.title }}</strong>
+          <span style="font-size:12px;color:#5b677a;">{{ section.count }} resource{{ 's' if section.count != 1 else '' }} ready</span>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      {% for row in [
+        ('Getting Started – The Counsellor\'s Guide', 'bx-compass'),
+        ('Student Counselling & Session Resources', 'bx-message-rounded-dots'),
+        ('Psychometric Assessment & Report Interpretation', 'bx-brain'),
+        ('Career Exploration Resource Centre', 'bx-map-alt'),
+        ('Class-wise Career Guidance Framework', 'bx-layer'),
+        ('Worksheets & Activities', 'bx-edit'),
+        ('Parent & Stakeholder Engagement', 'bx-group'),
+        ('Pathway Planning Tools', 'bx-trip'),
+        ('Reference Library', 'bx-book-bookmark'),
+      ] %}
+      <div style="display:flex;gap:.55rem;align-items:flex-start;padding:.65rem .7rem;border:1px solid #e8ecf2;border-radius:12px;background:#fafbff;">
+        <i class="bx {{ row[1] }}" aria-hidden="true" style="color:#5249DF;font-size:1.15rem;margin-top:1px;"></i>
+        <div>
+          <strong style="display:block;font-size:13px;color:#142033;line-height:1.25;">{{ row[0] }}</strong>
+          <span style="font-size:12px;color:#5b677a;">Included in toolkit</span>
+        </div>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+{% endif %}

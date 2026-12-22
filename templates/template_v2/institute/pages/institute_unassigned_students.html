@@ -253,6 +253,14 @@
       <i class="bx bx-search" aria-hidden="true"></i>
       <input type="search" data-ttv2-unassigned-search placeholder="Search student name" aria-label="Search student name" autocomplete="off">
     </div>
+    {% if intake_sessions is defined and intake_sessions %}
+    <select class="form-select form-select-sm ttv2-unassigned-select" data-ttv2-unassigned-session aria-label="Intake session" style="max-width:220px;">
+      <option value="all">Session: all</option>
+      {% for session in intake_sessions %}
+      <option value="{{ session.code }}" {% if session.is_current %}selected{% endif %}>Session: {{ session.code }}{% if session.is_current %} · Current{% endif %}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
     <div class="ttv2-unassigned-meta" data-ttv2-unassigned-meta></div>
   </div>
   {% endif %}
@@ -263,6 +271,9 @@
         <tr>
           <th>Student</th>
           <th class="ttv2-unassigned-col-class">Class</th>
+          {% if intake_sessions is defined and intake_sessions %}
+          <th>Session</th>
+          {% endif %}
           <th class="ttv2-unassigned-col-stream">Stream</th>
           <th class="ttv2-unassigned-col-assign">Assign to counselor</th>
           <th class="ttv2-unassigned-col-action"></th>
@@ -271,7 +282,7 @@
       <tbody>
         {% if rows %}
           {% for r in rows %}
-            <tr data-sm-id="{{ r.sm_id }}" data-name="{{ r.name|e }}">
+            <tr data-sm-id="{{ r.sm_id }}" data-name="{{ r.name|e }}" data-session="{{ r.session|default('')|e }}">
               <td class="min-w-0">
                 <div class="ttv2-unassigned-name">{{ r.name }}</div>
                 <div class="ttv2-unassigned-email" style="margin-top:2px;">{{ r.email }}</div>
@@ -279,6 +290,18 @@
               <td class="ttv2-unassigned-col-class">
                 <span class="ttv2-unassigned-pill ttv2-unassigned-pill--class">{{ r.class }}</span>
               </td>
+              {% if intake_sessions is defined and intake_sessions %}
+              <td>
+                {% if r.session %}
+                  <span class="ttv2-session-chip">{{ r.session }}</span>
+                  {% if r.session_status %}
+                    <span class="ttv2-session-status">{{ r.session_status }}</span>
+                  {% endif %}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              {% endif %}
               <td class="ttv2-unassigned-col-stream">
                 <span class="ttv2-unassigned-pill ttv2-unassigned-pill--stream">{{ r.stream }}</span>
               </td>
@@ -299,13 +322,13 @@
           {% endfor %}
         {% else %}
           <tr>
-            <td colspan="5" class="text-center py-4 ttv2-unassigned-empty">
+            <td colspan="{% if intake_sessions is defined and intake_sessions %}6{% else %}5{% endif %}" class="text-center py-4 ttv2-unassigned-empty">
               No unassigned students.
             </td>
           </tr>
         {% endif %}
           <tr data-ttv2-unassigned-empty-search style="display:none;">
-            <td colspan="5" class="text-center py-4 ttv2-unassigned-empty">
+            <td colspan="{% if intake_sessions is defined and intake_sessions %}6{% else %}5{% endif %}" class="text-center py-4 ttv2-unassigned-empty">
               No students match that name.
             </td>
           </tr>

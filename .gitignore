@@ -172,6 +172,11 @@ code/**/migrations/0**.py
 !communication/migrations/*.py
 # core migrations (LLM + dashboard) must deploy — 0053+ depends on 0052 etc.
 !core/migrations/*.py
+# Counselor toolkit tables
+!counselor/migrations/0001_counselor_toolkit.py
+!counselor/migrations/0002_toolkit_promo_coupons.py
+!counselor/migrations/0003_toolkit_content_kind.py
+!counselor/migrations/0004_toolkit_resource_code_len.py
 media/
 .DS_Store
 # Backup files # 

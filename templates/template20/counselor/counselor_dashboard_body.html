@@ -54,6 +54,15 @@
              style="background: #4CC9F0; border-bottom: 4px solid #3CBAE1;">
             <i class='bx bx-chalkboard me-2'></i> MY COURSE
           </a>
+          <a href="{{ url('counselor:toolkit', args=[counselors.id]) }}"
+             class="btn w-100 mb-3 text-white fw-semibold counselor-btn-fixed"
+             style="background: #14b8a6; border-bottom: 4px solid #0f766e;">
+            {% if has_toolkit_access %}
+            <i class='bx bx-folder-open me-2'></i> COUNSELOR TOOLKIT
+            {% else %}
+            <i class='bx bx-cart-alt me-2'></i> BUY COUNSELOR TOOLKIT
+            {% endif %}
+          </a>
           {% endif %}
         </div>
       </div>
@@ -142,6 +151,33 @@
                 </div>
               </div>
             </div>
+            {% if not has_toolkit_access %}
+            <div class="col-md-12">
+              <div class="counselor-course-card-inner border rounded-3 p-2"
+                style="background:#fff;border-color:#e6e8f0;box-shadow:0 2px 10px rgba(32,36,53,0.06);">
+                <div class="counselor-course-card-main">
+                  <div class="counselor-course-card-thumb-wrap d-flex align-items-center justify-content-center"
+                       style="background:linear-gradient(145deg,#5249DF,#3b34b0);min-width:72px;min-height:72px;border-radius:12px;"
+                       aria-hidden="true">
+                    <i class="bx bx-folder-open fs-24" style="color:#fff;"></i>
+                  </div>
+                  <div class="min-w-0 flex-grow-1">
+                    <p class="fs-15 fw-semibold mb-1 text-break">Unlock Counselor Toolkit</p>
+                    <p class="text-gray fs-11 mb-0">Not unlocked · buy standalone or unlock free with the course</p>
+                    {% if toolkit_price_fmt %}
+                    <p class="fs-13 fw-semibold mb-0 mt-1" style="color:#5249DF;">From ₹{{ toolkit_price_fmt }}</p>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="counselor-course-actions">
+                  <a href="{{ toolkit_url }}" class="btn text-white fw-semibold counselor-btn-fixed text-center"
+                    style="background:#5249DF;border-bottom:4px solid #3a30ca;">
+                    <i class="bx bx-cart-alt me-1" aria-hidden="true"></i>Buy Toolkit
+                  </a>
+                </div>
+              </div>
+            </div>
+            {% endif %}
           </div>
         </div>
         {% endif %}
@@ -193,6 +229,17 @@
             <div class="card counselor-filter-card mb-0 w-100 border-0">
               <div class="card-body p-0">
                 <form id="filter-form" method="get" class="row g-3 align-items-stretch align-items-lg-end">
+                  {% if intake_sessions is defined and intake_sessions %}
+                  <div class="col-12 col-sm-6 col-lg-2">
+                    <label for="intake_session" class="form-label text-gray fs-12 mb-1">Intake session</label>
+                    <select name="intake_session" id="intake_session" class="form-control custom-input w-100" aria-label="Intake session">
+                      <option value="all" {% if request.GET.get('intake_session') == 'all' %}selected{% endif %}>All sessions</option>
+                      {% for session in intake_sessions %}
+                      <option value="{{ session.code }}" {% if (request.GET.get('intake_session') or current_intake_session) == session.code %}selected{% endif %}>{{ session.code }}{% if session.is_current %} · Current{% endif %}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  {% endif %}
                   <div class="col-12 col-sm-6 col-lg-2">
                     <label for="classes" class="form-label text-gray fs-12 mb-1">Classes</label>
                     <select name="class_and_section" id="classes" class="form-control custom-input w-100">
@@ -276,6 +323,9 @@
                   <tr>
                     <th scope="col">S.No.</th>
                     <th scope="col">Class</th>
+                    {% if intake_sessions is defined and intake_sessions %}
+                    <th scope="col">Intake session</th>
+                    {% endif %}
                     <th scope="col">Name</th>
                     <th scope="col">Email</th>
                     <th scope="col">Contact</th>
@@ -296,6 +346,18 @@
                         {% endif %}
                       </td>
                       <td>{{ stu_info.student.class_and_section.class_and_section }}</td>
+                      {% if intake_sessions is defined and intake_sessions %}
+                      <td>
+                        {% if stu_info.student.display_intake_label() %}
+                          {{ stu_info.student.display_intake_label() }}
+                          {% if stu_info.student.display_intake_status() %}
+                            <span class="text-muted">{{ stu_info.student.display_intake_status() }}</span>
+                          {% endif %}
+                        {% else %}
+                          -
+                        {% endif %}
+                      </td>
+                      {% endif %}
                       <td>{{ stu_info.student.student.name }}</td>
                       <td>{{ stu_info.student.student.email }}</td>
                       <td>{{ stu_info.student.student.mobile }}</td>

@@ -9,7 +9,7 @@
 {% block additionalhead %}
 {{ super() }}
 <link rel="stylesheet" href="{{ static('css_new/std-shell-sidebar-toggle.css') }}?v=1">
-<link rel="stylesheet" href="{{ static('css_new/template_v2_dashboard.css') }}?v=20260916n">
+<link rel="stylesheet" href="{{ static('css_new/template_v2_dashboard.css') }}?v=20261222d">
 <link rel="stylesheet" href="{{ static('css_new/ttv2_csv_upload_components.css') }}">
 
 <style>
@@ -158,6 +158,28 @@ body.ttv2-shell .ttv2-topbar-pay-now {
       <button type="button" class="ttv2-sidebar-toggle" aria-label="Toggle sidebar" data-ttv2-sidebar-toggle>
         <i class='bx bx-menu'></i>
       </button>
+    </div>
+    {% set _top_profile = ttv2_role_ctx.profile if (ttv2_role_ctx is defined and ttv2_role_ctx.profile) else none %}
+    {% set _top_user = (_top_profile.name if _top_profile and _top_profile.name else (ttv2_role_ctx.display_name if ttv2_role_ctx is defined else '')) %}
+    {% set _top_role = (_top_profile.role_label if _top_profile and _top_profile.role_label else '') %}
+    {% set _top = namespace(school='') %}
+    {% if institute is defined and institute and institute.name %}
+      {% set _top.school = institute.name %}
+    {% elif _top_profile and ttv2_role_ctx.role == 'institute' and _top_profile.name %}
+      {% set _top.school = _top_profile.name %}
+    {% elif _top_profile and ttv2_role_ctx.role == 'counselor' and _top_profile.badge and _top_profile.badge != 'Active member' %}
+      {% set _top.school = _top_profile.badge %}
+    {% endif %}
+    <div class="ttv2-topbar-identity min-w-0" data-ttv2-topbar-identity>
+      {% if _top_user %}
+        <div class="ttv2-topbar-identity__user text-truncate" title="{{ _top_user }}{% if _top_role %} · {{ _top_role }}{% endif %}">
+          <strong>{{ _top_user }}</strong>{% if _top_role %}<span> · {{ _top_role }}</span>{% endif %}
+        </div>
+      {% endif %}
+      <div class="ttv2-topbar-identity__school text-truncate"
+           data-ttv2-topbar-school
+           title="{{ _top.school }}"
+           {% if not _top.school or _top.school == _top_user %}hidden{% endif %}>{{ _top.school }}</div>
     </div>
     <div class="d-flex align-items-center gap-2 ttv2-topbar-right">
       <div id="ttv2TopbarPayNowSlot" class="d-flex align-items-center gap-2 flex-shrink-0">
@@ -693,6 +715,25 @@ body.ttv2-shell .ttv2-topbar-pay-now {
       if (p === 'session_report') return 'sessions';
       return p;
     }
+    function syncTtv2TopbarSchool(){
+      var slot = document.querySelector('[data-ttv2-topbar-school]');
+      if (!slot) return;
+      var nameEl = document.querySelector('.ttv2-institute-context__name');
+      var name = nameEl ? String(nameEl.textContent || '').trim() : '';
+      if (!name) {
+        var scope = document.querySelector('.ttv2-student-scope strong');
+        name = scope ? String(scope.textContent || '').trim() : '';
+      }
+      if (name) {
+        var userEl = document.querySelector('.ttv2-topbar-identity__user strong');
+        var userName = userEl ? String(userEl.textContent || '').trim() : '';
+        slot.textContent = name;
+        slot.setAttribute('title', name);
+        slot.hidden = !!(userName && name === userName);
+      }
+    }
+    window.syncTtv2TopbarSchool = syncTtv2TopbarSchool;
+
     function syncSidebarActiveByUrl(url){
       try {
         var links = document.querySelectorAll('.ttv2-counselor-nav a.ttv2-nav-link, .ttv2-counselor-nav a[data-ttv2-nav]');
@@ -828,12 +869,18 @@ body.ttv2-shell .ttv2-topbar-pay-now {
       } catch(e) {}
       try { document.dispatchEvent(new CustomEvent('ttv2:content:loaded')); } catch(e) {}
       try { document.dispatchEvent(new CustomEvent('ttv2:afterAjaxContentLoad')); } catch(e) {}
+      try { syncTtv2TopbarSchool(); } catch(e) {}
       try {
         if (typeof window.ttv2OpenGroupQuicklinkModalFromHash === 'function') {
           window.ttv2OpenGroupQuicklinkModalFromHash();
         }
       } catch(e) {}
       syncSidebarActiveByUrl(window.location.href);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function(){ try { syncTtv2TopbarSchool(); } catch(e) {} });
+    } else {
+      try { syncTtv2TopbarSchool(); } catch(e) {}
     }
 
     function loadHostFromUrl(url, push){

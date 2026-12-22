@@ -1,3 +1,4 @@
+{% include "template_v2/includes/unassigned_students_boot.html" %}
 <script>
   // Institute group: boot hooks after AJAX inject
   (function(){
@@ -115,6 +116,11 @@
       } catch (e) {}
       try { window.ttv2InitMktgRowCsvUploadModals(); } catch (e5) {}
       try { window.ttv2InitMktgFilterDrawer(); } catch (e4) {}
+      try {
+        if (typeof window.ttv2InitUnassignedStudents === 'function') {
+          window.ttv2InitUnassignedStudents();
+        }
+      } catch (eUnassigned) {}
       try {
         var host = document.getElementById('ttv2AjaxContent');
         var marker = host ? host.querySelector('[data-ttv2-page]') : null;

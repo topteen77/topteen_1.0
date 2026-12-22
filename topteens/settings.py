@@ -29,6 +29,11 @@ SECRET_KEY = config('SECRET_KEY', default='(&yw*5eqsx-tkz^&kvlxx8donayimg&kee=*1
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
+# Local/dev admin bootstrap (deploy.sh ensure_local_admin). Do not use weak values in production.
+ENSURE_LOCAL_ADMIN = config('ENSURE_LOCAL_ADMIN', default=False, cast=bool)
+LOCAL_ADMIN_EMAIL = config('LOCAL_ADMIN_EMAIL', default='admin@topteen.careers')
+LOCAL_ADMIN_PASSWORD = config('LOCAL_ADMIN_PASSWORD', default='Admin@12345')
+LOCAL_ADMIN_NAME = config('LOCAL_ADMIN_NAME', default='Local Admin')
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,testserver,www.topteen.in,test.topteen.in').split(',')
 # Dev tunnels (iPhone Safari testing when LAN/AP isolation blocks http://10.x:8002)
@@ -138,6 +143,21 @@ ENABLE_USER_ANALYTICS_TRACKING = config('ENABLE_USER_ANALYTICS_TRACKING', defaul
 # Google Analytics 4 browser tag (gtag.js). Injected site-wide from templates/includes/google_analytics.html.
 GA_MEASUREMENT_ID = config('GA_MEASUREMENT_ID', default='G-SX0WYWTMS5')
 ENABLE_GOOGLE_ANALYTICS = config('ENABLE_GOOGLE_ANALYTICS', default=True, cast=bool)
+
+# Bot filter: block scrapers / generic bots; allow search engines + TopTeen internal agents.
+# Browser chatbot widgets are unaffected (normal browser UA; careerbot is on a separate host).
+BOT_FILTER_ENABLED = config('BOT_FILTER_ENABLED', default=True, cast=bool)
+BOT_FILTER_RATE_LIMIT_ENABLED = config('BOT_FILTER_RATE_LIMIT_ENABLED', default=True, cast=bool)
+BOT_FILTER_RATE_LIMIT_WINDOW_SECONDS = config('BOT_FILTER_RATE_LIMIT_WINDOW_SECONDS', default=60, cast=int)
+BOT_FILTER_RATE_LIMIT_MAX_REQUESTS = config('BOT_FILTER_RATE_LIMIT_MAX_REQUESTS', default=90, cast=int)
+BOT_FILTER_RATE_LIMIT_PATH_PREFIXES = tuple(
+    p.strip()
+    for p in config(
+        'BOT_FILTER_RATE_LIMIT_PATH_PREFIXES',
+        default='/colleges,/blogs,/blog',
+    ).split(',')
+    if p.strip()
+)
 # Optional comma-separated URL path prefixes to skip for page/journey tracking (middleware), e.g. "/internal/,/status/"
 USER_ANALYTICS_EXTRA_SKIP_PATH_PREFIXES = tuple(
     p.strip() for p in config('USER_ANALYTICS_EXTRA_SKIP_PATH_PREFIXES', default='').split(',') if p.strip()
@@ -213,6 +233,8 @@ MIDDLEWARE = [
     'core.indexing_middleware.URLIndexingMiddleware',  # Add X-Robots-Tag for admin-blocked URL patterns
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Block scrapers; allow Google/Bing/etc. + TopTeen agents. After auth for staff bypass on rate limits.
+    'core.bot_filter_middleware.BotFilterMiddleware',
     # AJAX: return 401 JSON instead of redirecting XHR to login page HTML (v2 dashboards)
     'core.ajax_auth_middleware.AjaxAuthRedirectMiddleware',
     # After auth: slide session expiry for logged-in users when SAVE_EVERY_REQUEST is False
@@ -849,6 +871,7 @@ TRANSLATION_REDIS_DB = config('TRANSLATION_REDIS_DB', default=3, cast=int)
 ROSTER_REDIS_DB = config('ROSTER_REDIS_DB', default=4, cast=int)
 CAREERS_REDIS_DB = config('CAREERS_REDIS_DB', default=5, cast=int)
 PARENTS_REDIS_DB = config('PARENTS_REDIS_DB', default=6, cast=int)
+BOT_FILTER_REDIS_DB = config('BOT_FILTER_REDIS_DB', default=7, cast=int)
 SESSION_CACHE_ALIAS = 'sessions'
 SESSION_USE_SIGNED_COOKIES = config('SESSION_USE_SIGNED_COOKIES', default=False, cast=bool)
 
@@ -902,6 +925,16 @@ if ENABLE_REDIS:
         'KEY_PREFIX': 'topteen_parents',
         'TIMEOUT': 120,
     }
+    # Bot / scrape rate limits — never DummyCache (must count across requests/workers).
+    CACHES['bot_filter'] = {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': f"redis://{_redis_host}:{_redis_port}/{BOT_FILTER_REDIS_DB}",
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        },
+        'KEY_PREFIX': 'topteen_botf',
+        'TIMEOUT': 120,
+    }
 else:
     CACHES['translations'] = {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
@@ -918,6 +951,10 @@ else:
     CACHES['parents'] = {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'topteen-parents',
+    }
+    CACHES['bot_filter'] = {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'topteen-bot-filter',
     }
 
 SESSION_ENGINE = (config('SESSION_ENGINE', default='') or '').strip()
@@ -1214,6 +1251,8 @@ ICICI_EAZYPAY_PAYMENT_SUCESS_RESPONSE_CODE = config('ICICI_EAZYPAY_PAYMENT_SUCES
 STREAM_SORTER_TEST_AMOUNT = config('STREAM_SORTER_TEST_AMOUNT', default=999, cast=int)
 CAREER_DIRECTION_TEST_AMOUNT = config('CAREER_DIRECTION_TEST_AMOUNT', default=999, cast=int)
 ENABLE_PSYCHOMETRIC_PACKAGES = config('ENABLE_PSYCHOMETRIC_PACKAGES', default=False, cast=bool)
+# Keep production student/result views on the old tables until manual testing is done.
+INTAKE_SESSION_ENABLED = config('INTAKE_SESSION_ENABLED', default=False, cast=bool)
 
 LOGO_URL="https://topteen.in/static/images/logos/topteen-logo-with-text.png"
 TOPTEEN_EMAIL_LOGO_URL = config(

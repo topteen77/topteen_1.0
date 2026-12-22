@@ -11,7 +11,8 @@
     {% endif %}
     {% include "template_v2/includes/ttv2_back_to_institutes.html" %}
   </div>
-  {% if (ttv2_page|default('dashboard')) != 'dashboard' %}
+  {% set _view_role = (ttv2_role_ctx.role if ttv2_role_ctx is defined else '') %}
+  {% if (ttv2_page|default('dashboard')) != 'dashboard' or _view_role in ('marketing_group', 'institute_group') %}
     {% include "template_v2/includes/ttv2_viewing_institute_bar.html" %}
   {% endif %}
   {% if (ttv2_page|default('dashboard')) == 'dashboard' %}

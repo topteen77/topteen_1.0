@@ -96,7 +96,7 @@ def setup_demo_counselor_task(self):
     return _run_demo_job(
         DemoJobAction.SETUP_COUNSELOR,
         setup_demo_counselor_data,
-        "Demo counselor created (demo_counselor@topteen.demo / demo123).",
+        "Demo counselors created: paid demo_counselor@topteen.demo + unpaid demo_counselor_unpaid@topteen.demo / demo123.",
     )
 
 

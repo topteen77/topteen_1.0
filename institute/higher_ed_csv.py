@@ -249,6 +249,8 @@ class InstituteHigherEdCsvStudentCreateView(TemplateView):
                 class_and_section=None,
                 education_audience=education_level,
             )
+            from institute.intake_service import record_uploaded_student
+            record_uploaded_student(stu_manage)
             profile, _created = UserProfile.objects.get_or_create(user=student)
             if not (profile.schoolname or '').strip() or (profile.schoolname or '').strip().lower() == 'none':
                 profile.schoolname = (institute.name or '')[:250]
@@ -268,6 +270,9 @@ class InstituteHigherEdCsvStudentCreateView(TemplateView):
                 logo_url,
             )
             imported_ok += 1
+        from institute.intake_service import record_existing_upload_row
+        for row in plan.get("already") or []:
+            record_existing_upload_row(row, institute)
         if imported_ok:
             update_student_data.delay(institute.id, institute.name)
 

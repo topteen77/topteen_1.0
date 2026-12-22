@@ -94,10 +94,36 @@ def resolve_assessment_track(student) -> str:
 def resolve_student_grade(student) -> Tuple[str, str]:
     """Return (assessment_track_bucket, display_label) e.g. ('10', 'Class 10')."""
     grade_number = _extract_grade_number(student)
+    label = "Grade not set"
+    track = "10"
     if grade_number is not None:
         track = "12" if grade_number >= 11 else "10"
-        return track, f"Class {grade_number}"
-    return "10", "Grade not set"
+        label = f"Class {grade_number}"
+    try:
+        from institute.intake_service import intake_display_for_user
+        from institute.session_utils import intake_session_enabled
+
+        if intake_session_enabled():
+            intake = intake_display_for_user(student)
+            if intake.get("class_label"):
+                label = intake["class_label"]
+    except Exception:
+        pass
+    return track, label
+
+
+def _student_session_display(student) -> Tuple[str, str]:
+    """Return (session_code, status_label) for parent screens, blank when intake display is off."""
+    try:
+        from institute.intake_service import intake_display_for_user
+        from institute.session_utils import intake_session_enabled
+
+        if not intake_session_enabled():
+            return "", ""
+        info = intake_display_for_user(student)
+        return info.get("session") or "", info.get("status_label") or ""
+    except Exception:
+        return "", ""
 
 
 def _central_test_result_url(student) -> str:
@@ -387,6 +413,7 @@ def build_student_dashboard_basic(student) -> Dict[str, Any]:
                 student_mobile = getattr(student.user_profile, "mobile", None) or ""
         except Exception:
             student_mobile = ""
+    session_display, session_status = _student_session_display(student)
     return {
         "id": sid,
         "name": getattr(student, "name", "") or "Student",
@@ -395,6 +422,8 @@ def build_student_dashboard_basic(student) -> Dict[str, Any]:
         "class_display": class_display,
         "grade_label": grade_label,
         "grade_bucket": bucket,
+        "session_display": session_display,
+        "session_status": session_status,
     }
 
 
@@ -451,6 +480,7 @@ def build_student_insights(student, request=None) -> Dict[str, Any]:
             student_mobile = ""
     grade_number = _extract_grade_number(student)
     class_display = str(grade_number) if grade_number is not None else (grade_label.replace("Class ", "").strip() or "—")
+    session_display, session_status = _student_session_display(student)
 
     has10 = student_has_class10_assessment(student)
     has12 = student_has_class12_assessment(student)
@@ -469,6 +499,8 @@ def build_student_insights(student, request=None) -> Dict[str, Any]:
         "class_display": class_display,
         "grade_label": grade_label,
         "grade_bucket": bucket,
+        "session_display": session_display,
+        "session_status": session_status,
         "assessment_track": assessment_track,
         "assessment_track_label": track_label,
         "test_name": test_name,

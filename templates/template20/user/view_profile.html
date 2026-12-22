@@ -42,6 +42,17 @@
     color: #212529;
     font-weight: 500;
   }
+  .profile-session-status {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3f37c9;
+    font-size: 12px;
+    font-weight: 600;
+    vertical-align: middle;
+  }
   .school-search-wrap {
     position: relative;
   }
@@ -449,9 +460,24 @@
             <div class="col-md-6">
               <div class="profile-field">
                 <div class="profile-label">Grade/Class</div>
-                <div class="profile-value">{{ profile_user.get_display_class_label() or 'Not set' }}</div>
+                <div class="profile-value">
+                  {{ profile_user.get_display_class_label() or 'Not set' }}
+                </div>
               </div>
             </div>
+            {% if profile_user.get_display_intake_label() %}
+            <div class="col-md-6">
+              <div class="profile-field">
+                <div class="profile-label">Intake session</div>
+                <div class="profile-value">
+                  {{ profile_user.get_display_intake_label() }}
+                  {% if profile_user.get_display_intake_status() %}
+                    <span class="profile-session-status">{{ profile_user.get_display_intake_status() }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endif %}
             {% endif %}
           </div>
         </div>

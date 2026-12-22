@@ -1,0 +1,36 @@
+{# One chapter (reading) + its exercise(s) in the same div. #}
+<div class="toolkit-chapter"
+     data-toolkit-row
+     data-toolkit-text="{{ bundle.search_text }}">
+  <div class="toolkit-chapter__head">
+    <span class="toolkit-chapter__code">{{ bundle.base_code }}</span>
+    <div class="toolkit-chapter__titles">
+      <strong class="toolkit-chapter__title">{{ bundle.title }}</strong>
+      <span class="toolkit-chapter__sub">
+        {% if bundle.chapter and bundle.exercises %}
+          Chapter + {{ bundle.exercises|length }} exercise{{ 's' if bundle.exercises|length != 1 else '' }}
+        {% elif bundle.chapter %}
+          Chapter / reading
+        {% elif bundle.exercises %}
+          Exercise{{ 's' if bundle.exercises|length != 1 else '' }}
+        {% else %}
+          Resources
+        {% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="toolkit-chapter__parts">
+    {% set toolkit_row_nested = true %}
+    {% if bundle.chapter %}
+      {% set resource = bundle.chapter %}
+      {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
+    {% endif %}
+    {% for resource in bundle.exercises %}
+      {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
+    {% endfor %}
+    {% for resource in bundle.others %}
+      {% include "template_v2/counselor/fragments/toolkit_resource_row.html" %}
+    {% endfor %}
+  </div>
+</div>

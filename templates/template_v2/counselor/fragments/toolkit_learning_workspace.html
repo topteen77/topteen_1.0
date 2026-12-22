@@ -1,0 +1,637 @@
+{# Course-learning style: category chapters, reading lessons, exercise rows, PDF pane. #}
+<style>
+  .tk-learn {
+    display: grid;
+    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+    min-height: 70vh;
+  }
+  @media (max-width: 960px) {
+    .tk-learn { grid-template-columns: 1fr; }
+  }
+  .tk-learn__sidebar {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    height: auto;
+    max-height: 100%;
+    overflow: hidden;
+    background: #fcfcff;
+    border: 1px solid #c8c5ff;
+    border-radius: 15px;
+    padding: .85rem .75rem 1rem;
+  }
+  .tk-learn__sidebar .tk-chapter-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-right: .15rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  @media (max-width: 960px) {
+    .tk-learn__sidebar {
+      align-self: stretch;
+      height: auto !important;
+      max-height: none !important;
+      min-height: 0 !important;
+    }
+    .tk-learn__sidebar .tk-chapter-list {
+      max-height: min(55vh, 420px);
+    }
+  }
+  .tk-learn__side-head {
+    padding: 0 .35rem .75rem;
+    border-bottom: 1px solid #e4e7f2;
+    margin-bottom: .75rem;
+  }
+  .tk-learn__side-kicker {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #5249DF;
+    margin-bottom: .25rem;
+  }
+  .tk-learn__side-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #142033;
+    line-height: 1.25;
+  }
+  .tk-learn__side-sub {
+    margin: .2rem 0 0;
+    font-size: 12px;
+    color: #5b677a;
+  }
+  .tk-learn__search {
+    margin: .65rem 0 0;
+    position: relative;
+  }
+  .tk-learn__search i {
+    position: absolute; left: .65rem; top: 50%; transform: translateY(-50%);
+    color: #94a3b8; font-size: 1rem;
+  }
+  .tk-learn__search input {
+    width: 100%;
+    border: 1px solid #d7dde8;
+    border-radius: 10px;
+    padding: .45rem .65rem .45rem 2rem;
+    font-size: 13px;
+    background: #fff;
+  }
+  .tk-chapter {
+    border: 1px solid #e6e8f0;
+    border-bottom: 2px solid #d7dde8;
+    border-radius: 12px;
+    background: #fff;
+    margin-bottom: .7rem;
+    overflow: hidden;
+  }
+  .tk-chapter.is-active {
+    border-color: #5249DF;
+    border-bottom-color: #5249DF;
+    box-shadow: 0 0 0 1px rgba(82,73,223,.18);
+  }
+  .tk-chapter + .tk-chapter {
+    border-top: 0;
+  }
+  .tk-chapter__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .7rem .75rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .tk-chapter__meta {
+    display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-bottom: .2rem;
+  }
+  .tk-chapter__badge {
+    font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+    color: #5249DF; background: rgba(82,73,223,.1);
+    border-radius: 999px; padding: .15rem .45rem;
+  }
+  .tk-chapter__count {
+    font-size: 11px; font-weight: 700; color: #64748b;
+  }
+  .tk-chapter__name {
+    margin: 0; font-size: 13px; font-weight: 750; color: #142033; line-height: 1.3;
+  }
+  .tk-chapter__chevron { color: #94a3b8; font-size: 1.15rem; margin-top: 2px; }
+  .tk-chapter.is-active .tk-chapter__chevron { color: #5249DF; }
+  .tk-chapter__body { display: none; padding: 0 .45rem .55rem; }
+  .tk-chapter.is-open .tk-chapter__body { display: block; }
+  .tk-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem;
+    padding: .55rem .55rem;
+    border-radius: 10px;
+    cursor: pointer;
+    position: relative;
+    border: 1px solid transparent;
+    border-bottom: 1px solid #eef1f6;
+  }
+  .tk-item:last-child {
+    border-bottom-color: transparent;
+  }
+  .tk-item:hover { background: #f5f6ff; }
+  .tk-item.is-active {
+    background: #eef0ff;
+    border-color: rgba(82,73,223,.2);
+  }
+  .tk-item.is-active::before {
+    content: "";
+    position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 999px; background: #5249DF;
+  }
+  .tk-item__main { display: flex; gap: .45rem; min-width: 0; }
+  .tk-item__bullet {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #5249DF; margin-top: .45rem; flex: 0 0 auto;
+  }
+  .tk-item--exercise .tk-item__bullet { background: #0f766e; }
+  .tk-item__title {
+    display: block; font-size: 13px; font-weight: 700; color: #142033; line-height: 1.3;
+  }
+  .tk-item__sub {
+    display: block; font-size: 11px; color: #64748b; margin-top: .1rem;
+  }
+  .tk-item__tag {
+    flex: 0 0 auto;
+    font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
+    border-radius: 999px; padding: .18rem .45rem;
+  }
+  .tk-item__tag--reading { color: #92400e; background: #fef3c7; }
+  .tk-item__tag--exercise { color: #0f766e; background: rgba(15,118,110,.12); }
+  .tk-item--exercise { margin-left: .55rem; }
+
+  .tk-learn__main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: #fff;
+    border: 1px solid #e6e8f0;
+    border-radius: 16px;
+    padding: .7rem .85rem .85rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .tk-learn__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .55rem;
+  }
+  .tk-learn__header-text { min-width: 0; flex: 1 1 auto; }
+  .tk-learn__title {
+    margin: 0;
+    font-size: 1.15rem; font-weight: 800; color: #142033; letter-spacing: -.02em;
+    line-height: 1.25;
+  }
+  .tk-learn__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+  }
+  .tk-learn__frame-wrap {
+    border: 1px solid #e6e8f0;
+    border-radius: 12px;
+    overflow: auto;
+    background: #f8fafc;
+    min-height: 520px;
+    flex: 1 1 auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tk-learn__frame {
+    width: 100%;
+    height: min(70vh, 720px);
+    border: 0;
+    background: #fff;
+    display: block;
+  }
+  .tk-learn__empty {
+    display: grid; place-items: center;
+    min-height: 420px;
+    color: #64748b; text-align: center; padding: 2rem 1rem;
+  }
+  .tk-learn__btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+    border-radius: 10px; padding: .5rem .8rem;
+    font-size: 13px; font-weight: 750;
+    border: 1px solid #d7dde8;
+    background: #fff; color: #142033;
+    text-decoration: none; cursor: pointer;
+    white-space: nowrap;
+  }
+  .tk-learn__btn:disabled {
+    opacity: .45; cursor: not-allowed;
+  }
+  .tk-learn__btn--primary {
+    background: #5249DF !important;
+    border-color: #5249DF !important;
+    color: #fff !important;
+  }
+  .tk-learn__btn--primary:hover { background: #4338ca !important; color: #fff !important; }
+  .tk-learn__btn--finish {
+    background: #0f766e !important;
+    border-color: #0f766e !important;
+    color: #fff !important;
+  }
+  .tk-learn__btn--finish:hover { background: #0d5f59 !important; color: #fff !important; }
+  .tk-learn__meta-code {
+    font-size: 12px; font-weight: 800; color: #5249DF;
+    margin-bottom: .1rem;
+  }
+  @media (max-width: 720px) {
+    .tk-learn__header { flex-direction: column; align-items: stretch; }
+    .tk-learn__actions { justify-content: flex-start; }
+  }
+</style>
+
+<div class="tk-learn"
+     data-toolkit-learn
+     data-finish-url="{% if counselor %}{{ url('counselor:CounselorDashboardView', args=[counselor.id]) }}{% elif coun_id %}{{ url('counselor:CounselorDashboardView', args=[coun_id]) }}{% endif %}">
+  <aside class="tk-learn__sidebar" aria-label="Toolkit content">
+    <div class="tk-learn__side-head">
+      <span class="tk-learn__side-kicker">Toolkit content</span>
+      <h2 class="tk-learn__side-title">Counselor Toolkit</h2>
+      <p class="tk-learn__side-sub">Chapters &amp; exercises</p>
+      <div class="tk-learn__search">
+        <i class="bx bx-search" aria-hidden="true"></i>
+        <input type="search" id="toolkit-learn-filter" placeholder="Search chapters or exercises" aria-label="Search toolkit content">
+      </div>
+    </div>
+
+    <div class="tk-chapter-list" data-toolkit-chapter-list>
+      {% for section in toolkit_index.sections %}
+      {% set units = section.learning_units or section.bundles or [] %}
+      {% set lesson_count = namespace(n=0) %}
+      {% for unit in units %}
+        {% if unit.chapter %}{% set lesson_count.n = lesson_count.n + 1 %}{% endif %}
+        {% set lesson_count.n = lesson_count.n + (unit.exercises|length) + (unit.others|length) %}
+      {% endfor %}
+      <div class="tk-chapter"
+           data-toolkit-chapter
+           data-chapter-id="{{ section.id }}"
+           data-chapter-text="{{ section.title }} {{ section.objective }}">
+        <div class="tk-chapter__head" data-toolkit-chapter-toggle role="button" tabindex="0">
+          <div style="min-width:0;">
+            <div class="tk-chapter__meta">
+              <span class="tk-chapter__badge">Chapter {{ loop.index }}</span>
+              <span class="tk-chapter__count">{{ lesson_count.n }} item{{ 's' if lesson_count.n != 1 else '' }}</span>
+            </div>
+            <p class="tk-chapter__name">{{ section.title }}</p>
+          </div>
+          <i class="bx bx-chevron-right tk-chapter__chevron" aria-hidden="true"></i>
+        </div>
+        <div class="tk-chapter__body">
+          {% if not units %}
+          <div style="padding:.5rem .65rem;font-size:12px;color:#64748b;">No PDFs in this chapter yet.</div>
+          {% endif %}
+          {% for unit in units %}
+            {% if unit.chapter %}
+            {% set resource = unit.chapter %}
+            <div class="tk-item"
+                 data-toolkit-item
+                 data-item-id="{{ resource.id }}"
+                 data-item-kind="reading"
+                 data-preview-url="{{ url('counselor:toolkit_file', args=[resource.id]) }}?inline=1"
+                 data-download-url="{{ url('counselor:toolkit_file', args=[resource.id]) }}"
+                 data-item-title="{{ resource.title }}"
+                 data-item-desc="{{ resource.purpose or section.objective or '' }}"
+                 data-item-code="{{ resource.resource_code or unit.base_code }}"
+                 data-item-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} reading {{ section.title }}">
+              <div class="tk-item__main">
+                <span class="tk-item__bullet" aria-hidden="true"></span>
+                <div>
+                  <span class="tk-item__title">{{ resource.title }}</span>
+                </div>
+              </div>
+              <span class="tk-item__tag tk-item__tag--reading">Reading</span>
+            </div>
+            {% endif %}
+            {% for resource in unit.exercises %}
+            <div class="tk-item tk-item--exercise"
+                 data-toolkit-item
+                 data-item-id="{{ resource.id }}"
+                 data-item-kind="exercise"
+                 data-preview-url="{{ url('counselor:toolkit_file', args=[resource.id]) }}?inline=1"
+                 data-download-url="{{ url('counselor:toolkit_file', args=[resource.id]) }}"
+                 data-item-title="{{ resource.title }}"
+                 data-item-desc="{{ resource.purpose or 'Exercise / questionnaire for this chapter.' }}"
+                 data-item-code="{{ resource.resource_code or unit.base_code }}"
+                 data-item-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} exercise questionnaire {{ section.title }}">
+              <div class="tk-item__main">
+                <span class="tk-item__bullet" aria-hidden="true"></span>
+                <div>
+                  <span class="tk-item__title">Exercise: {{ resource.title }}</span>
+                </div>
+              </div>
+              <span class="tk-item__tag tk-item__tag--exercise">Exercise</span>
+            </div>
+            {% endfor %}
+            {% for resource in unit.others %}
+            <div class="tk-item"
+                 data-toolkit-item
+                 data-item-id="{{ resource.id }}"
+                 data-item-kind="other"
+                 data-preview-url="{{ url('counselor:toolkit_file', args=[resource.id]) }}?inline=1"
+                 data-download-url="{{ url('counselor:toolkit_file', args=[resource.id]) }}"
+                 data-item-title="{{ resource.title }}"
+                 data-item-desc="{{ resource.purpose or '' }}"
+                 data-item-code="{{ resource.resource_code or unit.base_code }}"
+                 data-item-text="{{ resource.resource_code }} {{ resource.title }} {{ resource.purpose }} {{ section.title }}">
+              <div class="tk-item__main">
+                <span class="tk-item__bullet" aria-hidden="true"></span>
+                <div>
+                  <span class="tk-item__title">{{ resource.title }}</span>
+                </div>
+              </div>
+              <span class="tk-item__tag tk-item__tag--reading">PDF</span>
+            </div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <section class="tk-learn__main" data-toolkit-learn-main>
+    <div class="tk-learn__header">
+      <div class="tk-learn__header-text">
+        <div class="tk-learn__meta-code" data-learn-code>—</div>
+        <h1 class="tk-learn__title" data-learn-title>Select a reading or exercise</h1>
+      </div>
+      <div class="tk-learn__actions" aria-label="Toolkit actions">
+        <button type="button" class="tk-learn__btn" data-learn-prev disabled>
+          <i class="bx bx-left-arrow-alt" aria-hidden="true"></i> Previous
+        </button>
+        <button type="button" class="tk-learn__btn" data-learn-next disabled>
+          Next <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
+        </button>
+        <a class="tk-learn__btn tk-learn__btn--primary" data-learn-download href="#" hidden>
+          <i class="bx bx-download" aria-hidden="true"></i> Download
+        </a>
+      </div>
+    </div>
+
+    <div class="tk-learn__frame-wrap">
+      <div class="tk-learn__empty" data-learn-empty>
+        <div>
+          <i class="bx bx-file" style="font-size:2rem;color:#5249DF;" aria-hidden="true"></i>
+          <div style="margin-top:.5rem;font-weight:700;color:#142033;">No PDF selected</div>
+          <div style="font-size:13px;margin-top:.2rem;">Open a reading or exercise from the left.</div>
+        </div>
+      </div>
+      <iframe class="tk-learn__frame" data-learn-frame title="Toolkit PDF preview" hidden></iframe>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var root = document.querySelector('[data-toolkit-learn]');
+  if (!root) return;
+
+  var chapters = Array.prototype.slice.call(root.querySelectorAll('[data-toolkit-chapter]'));
+  var items = Array.prototype.slice.call(root.querySelectorAll('[data-toolkit-item]'));
+  var filter = root.querySelector('#toolkit-learn-filter');
+  var titleEl = root.querySelector('[data-learn-title]');
+  var codeEl = root.querySelector('[data-learn-code]');
+  var frame = root.querySelector('[data-learn-frame]');
+  var empty = root.querySelector('[data-learn-empty]');
+  var prevBtn = root.querySelector('[data-learn-prev]');
+  var nextBtn = root.querySelector('[data-learn-next]');
+  var downloadBtn = root.querySelector('[data-learn-download]');
+  var chapterList = root.querySelector('[data-toolkit-chapter-list]');
+  var activeIndex = -1;
+
+  function setChapterOpen(chapter, open) {
+    chapter.classList.toggle('is-open', !!open);
+    var chev = chapter.querySelector('.tk-chapter__chevron');
+    if (chev) {
+      chev.classList.toggle('bx-chevron-down', !!open);
+      chev.classList.toggle('bx-chevron-right', !open);
+    }
+  }
+
+  function syncSidebarHeight() {
+    var main = root.querySelector('[data-toolkit-learn-main]');
+    var side = root.querySelector('.tk-learn__sidebar');
+    if (!main || !side) return;
+    // Focused learning page: CSS already stretches both columns to the viewport.
+    if (document.body.classList.contains('toolkit-learning-page')) {
+      side.style.height = '';
+      side.style.maxHeight = '';
+      side.style.minHeight = '';
+      return;
+    }
+    // On stacked mobile layout, let CSS handle natural height + list scroll.
+    if (window.matchMedia && window.matchMedia('(max-width: 960px)').matches) {
+      side.style.height = '';
+      side.style.maxHeight = '';
+      side.style.minHeight = '';
+      return;
+    }
+    // Lock left sidebar to the right content panel height; chapter list scrolls inside.
+    side.style.minHeight = '';
+    side.style.height = '';
+    side.style.maxHeight = '';
+    var mainHeight = Math.ceil(main.getBoundingClientRect().height);
+    if (mainHeight > 0) {
+      side.style.height = mainHeight + 'px';
+      side.style.maxHeight = mainHeight + 'px';
+    }
+  }
+
+  function scrollItemInSidebar(item) {
+    // Scroll only the chapter list — never move the page viewport.
+    if (!chapterList || !item) return;
+    try {
+      var listRect = chapterList.getBoundingClientRect();
+      var itemRect = item.getBoundingClientRect();
+      var pad = 8;
+      if (itemRect.top < listRect.top) {
+        chapterList.scrollTop -= (listRect.top - itemRect.top) + pad;
+      } else if (itemRect.bottom > listRect.bottom) {
+        chapterList.scrollTop += (itemRect.bottom - listRect.bottom) + pad;
+      }
+    } catch (e) {}
+  }
+
+  function setActiveItem(item, opts) {
+    opts = opts || {};
+    items.forEach(function (el) { el.classList.remove('is-active'); });
+    chapters.forEach(function (ch) { ch.classList.remove('is-active'); });
+    if (!item) {
+      activeIndex = -1;
+      if (titleEl) titleEl.textContent = 'Select a reading or exercise';
+      if (codeEl) codeEl.textContent = '—';
+      if (frame) { frame.hidden = true; frame.removeAttribute('src'); }
+      if (empty) empty.hidden = false;
+      if (downloadBtn) { downloadBtn.hidden = true; downloadBtn.removeAttribute('href'); }
+      updateNavButtons();
+      window.requestAnimationFrame(syncSidebarHeight);
+      return;
+    }
+    item.classList.add('is-active');
+    var chapter = item.closest('[data-toolkit-chapter]');
+    if (chapter) {
+      chapter.classList.add('is-active');
+      setChapterOpen(chapter, true);
+    }
+    activeIndex = items.indexOf(item);
+    var title = item.getAttribute('data-item-title') || 'Toolkit PDF';
+    var code = item.getAttribute('data-item-code') || '';
+    var preview = item.getAttribute('data-preview-url') || '';
+    var download = item.getAttribute('data-download-url') || '';
+    if (titleEl) titleEl.textContent = title;
+    if (codeEl) codeEl.textContent = code || '—';
+    if (empty) empty.hidden = true;
+    if (frame) {
+      frame.hidden = false;
+      if (frame.getAttribute('src') !== preview) frame.setAttribute('src', preview);
+    }
+    if (downloadBtn) {
+      downloadBtn.hidden = !download;
+      if (download) downloadBtn.setAttribute('href', download);
+    }
+    updateNavButtons();
+    // Keep page scroll position stable; only nudge the left list if needed.
+    if (opts.scrollSidebar !== false) scrollItemInSidebar(item);
+    window.requestAnimationFrame(function () {
+      syncSidebarHeight();
+      window.setTimeout(syncSidebarHeight, 50);
+    });
+  }
+
+  // All sidebar links in order, including items inside collapsed chapters.
+  // (offsetParent would hide collapsed-chapter items and stop Next at chapter end.)
+  function navItems() {
+    return items.filter(function (el) { return !el.hidden; });
+  }
+
+  function updateNavButtons() {
+    var list = navItems();
+    var idx = activeIndex >= 0 ? list.indexOf(items[activeIndex]) : -1;
+    if (prevBtn) prevBtn.disabled = idx <= 0;
+    if (!nextBtn) return;
+    var atLast = idx >= 0 && idx >= list.length - 1;
+    if (atLast) {
+      nextBtn.disabled = false;
+      nextBtn.setAttribute('data-is-finish', '1');
+      nextBtn.classList.add('tk-learn__btn--finish');
+      nextBtn.innerHTML = 'Finish <i class="bx bx-check" aria-hidden="true"></i>';
+      nextBtn.setAttribute('aria-label', 'Finish toolkit and return to dashboard');
+    } else {
+      nextBtn.disabled = idx < 0;
+      nextBtn.removeAttribute('data-is-finish');
+      nextBtn.classList.remove('tk-learn__btn--finish');
+      nextBtn.innerHTML = 'Next <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>';
+      nextBtn.setAttribute('aria-label', 'Next toolkit item');
+    }
+  }
+
+  chapters.forEach(function (chapter) {
+    var toggle = chapter.querySelector('[data-toolkit-chapter-toggle]');
+    if (!toggle) return;
+    toggle.addEventListener('click', function () {
+      var open = !chapter.classList.contains('is-open');
+      setChapterOpen(chapter, open);
+      window.requestAnimationFrame(syncSidebarHeight);
+    });
+    toggle.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle.click();
+      }
+    });
+  });
+
+  items.forEach(function (item) {
+    item.addEventListener('click', function () { setActiveItem(item); });
+  });
+
+  if (prevBtn) {
+    prevBtn.addEventListener('click', function () {
+      var list = navItems();
+      var idx = list.indexOf(items[activeIndex]);
+      if (idx > 0) setActiveItem(list[idx - 1]);
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', function () {
+      if (nextBtn.getAttribute('data-is-finish') === '1') {
+        var finishUrl = root.getAttribute('data-finish-url') || '';
+        if (finishUrl) {
+          window.location.href = finishUrl;
+          return;
+        }
+      }
+      var list = navItems();
+      var idx = list.indexOf(items[activeIndex]);
+      if (idx >= 0 && idx < list.length - 1) setActiveItem(list[idx + 1]);
+    });
+  }
+
+  window.addEventListener('resize', syncSidebarHeight);
+  if (frame) {
+    frame.addEventListener('load', syncSidebarHeight);
+  }
+  var mainPane = root.querySelector('[data-toolkit-learn-main]');
+  if (mainPane && typeof ResizeObserver !== 'undefined') {
+    var _roTimer = null;
+    var mainRo = new ResizeObserver(function () {
+      if (_roTimer) window.clearTimeout(_roTimer);
+      _roTimer = window.setTimeout(syncSidebarHeight, 30);
+    });
+    mainRo.observe(mainPane);
+  }
+
+  if (filter) {
+    filter.addEventListener('input', function () {
+      var q = (filter.value || '').trim().toLowerCase();
+      chapters.forEach(function (chapter) {
+        var chapterText = (chapter.getAttribute('data-chapter-text') || '').toLowerCase();
+        var chapterItems = Array.prototype.slice.call(chapter.querySelectorAll('[data-toolkit-item]'));
+        var any = false;
+        chapterItems.forEach(function (item) {
+          var text = (item.getAttribute('data-item-text') || '').toLowerCase();
+          var show = !q || text.indexOf(q) !== -1 || chapterText.indexOf(q) !== -1;
+          item.hidden = !show;
+          if (show) any = true;
+        });
+        chapter.hidden = q ? !any : false;
+        if (q && any) setChapterOpen(chapter, true);
+      });
+      if (activeIndex >= 0 && items[activeIndex] && items[activeIndex].hidden) {
+        var next = navItems()[0];
+        setActiveItem(next || null);
+      } else {
+        updateNavButtons();
+      }
+    });
+  }
+
+  // Open first chapter + first item by default.
+  if (chapters.length) {
+    setChapterOpen(chapters[0], true);
+    chapters[0].classList.add('is-active');
+  }
+  if (items.length) setActiveItem(items[0], { scrollSidebar: false });
+  else syncSidebarHeight();
+})();
+</script>

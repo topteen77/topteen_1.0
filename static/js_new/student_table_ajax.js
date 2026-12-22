@@ -1722,11 +1722,30 @@ function ttv2InitStudentTableAfterBodyInject() {
       });
     }
 
-    ['classes', 'streams', 'assessment', 'counselor_assigned', 'institute_slug_filter'].forEach(function (id) {
+    function syncIntakeScopeBanner() {
+      var sel = document.getElementById('intake_session');
+      if (!sel) return;
+      var value = (sel.value || '').trim();
+      document.querySelectorAll('[data-ttv2-scope-session]').forEach(function (node) {
+        var current = (node.getAttribute('data-current-session') || '').trim();
+        var text;
+        if (!value || value === 'all') {
+          text = node.classList.contains('ttv2-student-scope-session') ? 'Session all sessions' : 'All sessions';
+        } else {
+          text = value + (current && value === current ? ' · Current' : '');
+          if (node.classList.contains('ttv2-student-scope-session')) text = 'Session ' + text;
+        }
+        node.textContent = text;
+      });
+    }
+    syncIntakeScopeBanner();
+
+    ['intake_session', 'classes', 'streams', 'assessment', 'counselor_assigned', 'institute_slug_filter'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el || el.dataset.ttv2Bound) return;
       el.dataset.ttv2Bound = '1';
       el.addEventListener('change', function(){
+        if (id === 'intake_session') syncIntakeScopeBanner();
         if (id === 'institute_slug_filter') {
           syncDownloadLoginBtn();
           var classEl = document.getElementById('classes');

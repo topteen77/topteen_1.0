@@ -9,6 +9,9 @@
           <th scope="col" class="ttv2-col-index ttv2-sticky-col">S.No.</th>
           <th scope="col" class="ttv2-col-student ttv2-sticky-col">Student</th>
           <th scope="col">Class</th>
+          {% if intake_sessions is defined and intake_sessions %}
+          <th scope="col">Session</th>
+          {% endif %}
           <th scope="col">Stream</th>
           <th scope="col">Advisor</th>
           <th scope="col" class="ttv2-col-followup">Follow-up</th>
@@ -99,6 +102,18 @@
                 </div>
               </td>
               <td>{{ cas.class_and_section if (cas and cas.class_and_section) else '-' }}</td>
+              {% if intake_sessions is defined and intake_sessions %}
+              <td>
+                {% if sm.display_intake_label() %}
+                  <span class="ttv2-session-chip">{{ sm.display_intake_label() }}</span>
+                  {% if sm.display_intake_status() %}
+                    <span class="ttv2-session-status">{{ sm.display_intake_status() }}</span>
+                  {% endif %}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              {% endif %}
               <td>{{ cas.stream if (cas and cas.stream) else '-' }}</td>
               <td>{{ _adv if _adv else '-' }}</td>
               <td class="ttv2-col-followup">
@@ -215,7 +230,7 @@
           {% endfor %}
         {% else %}
           <tr>
-            <td colspan="9" class="text-center py-5" style="color:var(--c-text3);font-size:12px;">No students found.</td>
+            <td colspan="{% if intake_sessions is defined and intake_sessions %}10{% else %}9{% endif %}" class="text-center py-5" style="color:var(--c-text3);font-size:12px;">No students found.</td>
           </tr>
         {% endif %}
       </tbody>
@@ -224,7 +239,7 @@
 
   {# Pagination (same querystring strategy as cards) #}
   {% if students and students.paginator and students.paginator.num_pages > 1 %}
-    <nav aria-label="Page navigation" class="mt-3">
+    <nav aria-label="Page navigation" class="mt-3 ttv2-page-nav">
       <ul class="pagination justify-content-center">
         {% if students.has_previous() %}
           <li class="page-item">

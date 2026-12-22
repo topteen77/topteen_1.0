@@ -397,6 +397,8 @@ OPERATIONS_SECTIONS: list[HubSection] = [
             _model("SkillLab courses", "skilllab", "SkillLabCourse", "Online skill courses."),
             _model("International online courses", "skilllab", "InternationalOnlineCourse", "International course catalog."),
             _model("Counselor courses", "counselor", "CounselorCourse", "Guided counselor learning paths."),
+            _model("Counselor toolkit", "counselor", "CounselorToolkitResource", "Documents counselors can preview and download."),
+            _model("Counselor toolkit settings", "counselor", "CounselorToolkitSettings", "Toolkit price and maximum upload size."),
             _model("Course mindmap generations", "course_mindmap", "CourseMindmapGeneration", "Generate and preview mindmaps."),
             _model("Course mindmap data", "course_mindmap", "CourseMindmapData", "Published mindmap nodes."),
             _model("Aptitude tests (app)", "app", "Category", "Legacy aptitude test categories."),

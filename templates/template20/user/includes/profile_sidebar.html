@@ -46,6 +46,18 @@
         </p>
       </div>
       {% endif %}
+      {% set session_label = request.user.get_display_intake_label() %}
+      {% if session_label %}
+      <div class="profile-meta-row d-flex align-items-center justify-content-start gap-2">
+        <i class='bx bx-calendar fs-18 text-purple profile-meta-icon'></i>
+        <p class="profile-meta-text text-gray fs-14 mb-0 lh-sm">
+          Session {{ session_label }}
+          {% if request.user.get_display_intake_status() %}
+            · {{ request.user.get_display_intake_status() }}
+          {% endif %}
+        </p>
+      </div>
+      {% endif %}
 
       {% set school_label = request.user.get_display_school_name() %}
       {% if school_label %}
@@ -154,6 +166,15 @@
         <div>
           <p class="fs-14 fw-semibold mb-1 d-flex align-items-center"><i class='bx bx-customize me-2 fs-18 text-purple'></i> Dashboard</p>
          
+        </div>
+        <i class="bx bx-right-arrow-alt text-gray fs-18"></i>
+      </div>
+    </a>
+    <a href="{{ url_('counselor:toolkit', args=[counselor_obj.id]) }}"
+      class="d-block text-decoration-none mb-2">
+      <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded hover-bg-light">
+        <div>
+          <p class="fs-14 fw-semibold mb-1 d-flex align-items-center"><i class='bx bx-folder-open me-2 fs-18 text-purple'></i> Counselor Toolkit</p>
         </div>
         <i class="bx bx-right-arrow-alt text-gray fs-18"></i>
       </div>

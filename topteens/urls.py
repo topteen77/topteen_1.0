@@ -23,12 +23,15 @@ from user_analytics import views as user_analytics_views
 from core import views as core_views
 from core.seo_views import robots_txt, sitemap_index, sitemap_section, facebook_domain_verification
 from core.pwa_views import manifest_json, service_worker_js
+from core.health_views import health as health_view
 from core.sitemaps import SITEMAPS
 from django.views.generic import TemplateView
 
 sitemaps = SITEMAPS
 
 urlpatterns = [
+    # Dedicated liveness (no DB). Must stay before the catch-all 404 TemplateView.
+    path("health/", health_view, name="health"),
     path("manifest.json", manifest_json, name="pwa_manifest"),
     path("service-worker.js", service_worker_js, name="pwa_service_worker"),
     path("sw.js", service_worker_js, name="pwa_service_worker_alias"),

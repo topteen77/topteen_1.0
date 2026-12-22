@@ -294,6 +294,39 @@ class Home(TemplateView):
             'home_video_yt_id': home_video_yt_id,
         }
 
+    def _counselor_course_promo(self):
+        """Homepage course + free toolkit promo strip pricing."""
+        promo = {
+            "charge_fmt": "9,999",
+            "mrp_fmt": "19,998",
+            "discount_percent": 50,
+            "has_discount": True,
+        }
+        try:
+            from counselor.models import CounselorCourse
+
+            course = CounselorCourse.objects.order_by("id").first()
+            if not course:
+                return promo
+            charge = int(course.get_charge_amount_rupees())
+            actual = int(getattr(course, "actual_price", 0) or charge)
+            pct = int(getattr(course, "discount_percent", 0) or 0)
+            # Screen design shows course + toolkit as a combined MRP cue when needed.
+            mrp = actual if actual > charge else max(charge * 2, charge)
+            if pct <= 0 and mrp > charge:
+                pct = int(round((1 - (charge / float(mrp))) * 100))
+            promo.update(
+                {
+                    "charge_fmt": "{:,}".format(charge),
+                    "mrp_fmt": "{:,}".format(mrp),
+                    "discount_percent": pct,
+                    "has_discount": bool(pct > 0 and mrp > charge),
+                }
+            )
+        except Exception:
+            pass
+        return promo
+
     def get_context(self, request, *args, **kwargs):
         # Only load data used by template20/home_new.html (+ html_head for base).
         ctx = {
@@ -303,6 +336,7 @@ class Home(TemplateView):
             .order_by('-modified')[:3],
             'reviewers': Review.get_published_objects()[:6],
             'career_track_cards': self._career_track_cards(),
+            'counselor_course_promo': self._counselor_course_promo(),
         }
         ctx.update(self._skilllab_featured_courses())
         ctx.update(self._home_video_context())
@@ -402,6 +436,26 @@ def contact_us(request):
             messages.error(request, "")
     ctx["html_head"] = get_static_page_html_head(url_key, 'Contact Us', 'Contact TopTeen for career guidance and support.', request=request)
     return render(request, template_name, ctx)
+
+
+def newsletter(request):
+    from django.middleware.csrf import get_token
+    ctx = {
+        "breadcrumb": get_breadcrumb([{"text": "Newsletter", "url": reverse("core:newsletter")}]),
+        "csrf_token": get_token(request),
+        "html_head": build_html_head(
+            title="The Career Compass Newsletter",
+            description="A fortnightly newsletter for students, parents, educators and counsellors. Browse the latest Career Compass editions.",
+        ),
+    }
+    return render(request, "template20/newsletter.html", ctx)
+
+
+def newsletter_edition(request, edition):
+    from django.http import Http404
+    if edition != "edition-01":
+        raise Http404("Newsletter edition not found")
+    return render(request, "template20/newsletter/edition-01.html")
 
 
 def generated_page_view(request, slug):

@@ -186,10 +186,9 @@ class SkillLabCourse(SlugModel,BaseModel,BaseMoneyModel):
         # Do not map legacy `category` (After 10th / After 12th / Both) to class labels.
         return set()
 
-    def get_grade_label(self):
-        grades = sorted(self.get_grade_numbers())
+    def _school_grade_label(self, grades):
         if not grades:
-            return "All classes"
+            return ""
         if len(grades) == 1:
             g = grades[0]
             if g % 100 // 10 == 1:
@@ -204,6 +203,17 @@ class SkillLabCourse(SlugModel,BaseModel,BaseMoneyModel):
         if grades == [9, 10, 11, 12]:
             return "Class 9–12"
         return f"Class {grades[0]}–{grades[-1]}"
+
+    def get_grade_label(self):
+        """School class only. The 14+ age filter is a separate catalog option, not part of this label."""
+        grades = sorted(g for g in self.get_grade_numbers() if g <= 12)
+        if not grades:
+            return "All classes"
+        return self._school_grade_label(grades) or "All classes"
+
+    def hides_detail_class(self):
+        """Courses also tagged 14+ age do not show a class on the course detail page."""
+        return any(g > 12 for g in self.get_grade_numbers())
 
     def matches_skilllab_filters(self, grade=None, topic_key=None):
         if grade not in (None, ""):
@@ -268,6 +278,26 @@ class SkillLabCourse(SlugModel,BaseModel,BaseMoneyModel):
                 # Ignore "empty or does not exist" - that's fine
         except Exception:
             pass
+
+
+class SkillLabCourseSlugRedirect(models.Model):
+    """Previous public slug kept so an indexed course URL redirects to the current one."""
+
+    old_slug = models.SlugField(max_length=255, unique=True)
+    course = models.ForeignKey(
+        SkillLabCourse,
+        on_delete=models.CASCADE,
+        related_name="former_slugs",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Skill Lab course URL redirect"
+        verbose_name_plural = "Skill Lab course URL redirects"
+
+    def __str__(self):
+        return "{} -> {}".format(self.old_slug, self.course.slug)
+
 
 class SkillLabCourseChapter(SlugModel, BaseModel):
     skilllab = models.ForeignKey(
