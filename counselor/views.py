@@ -632,6 +632,29 @@ def get_class_and_sections_by_role(user, students_queryset):
     return class_and_sections
 
 
+def _counselor_intake_sessions_for_filter():
+    try:
+        from institute.models import AcademicSession
+        from institute.session_utils import intake_session_enabled
+
+        if not intake_session_enabled():
+            return []
+        return list(AcademicSession.objects.filter(is_active=True).order_by("-code"))
+    except Exception:
+        return []
+
+
+def _counselor_current_intake_session_for_filter():
+    try:
+        from institute.session_utils import current_session_code, intake_session_enabled
+
+        if not intake_session_enabled():
+            return ""
+        return current_session_code()
+    except Exception:
+        return ""
+
+
 def apply_student_filters(students_data, request, results_data=None):
     """
     Centralized function to apply common filters to student data.
@@ -649,6 +672,7 @@ def apply_student_filters(students_data, request, results_data=None):
     # Get filter parameters from request
     class_filter = request.GET.get('class_and_section', '').strip()
     name_filter = request.GET.get('student_name', '').strip()
+    session_filter = request.GET.get('intake_session', '').strip()
     test_taken_filter = request.GET.get('test_taken', '').strip()
     counselor_assigned = request.GET.get("counselor_assigned", "").strip().lower()
     institute_name = request.GET.get("institute_name", "").strip()
@@ -660,6 +684,18 @@ def apply_student_filters(students_data, request, results_data=None):
 
         if institute_name:
             queryset = queryset.filter(institute__name__icontains=institute_name)
+
+        try:
+            from institute.session_utils import current_session_code, intake_session_enabled
+
+            if intake_session_enabled():
+                selected_session = session_filter or current_session_code()
+                if selected_session and selected_session != "all":
+                    queryset = queryset.filter(
+                        student__intakes__academic_session__code=selected_session
+                    ).distinct()
+        except Exception:
+            pass
 
         # Apply class filter
         # Support both:
@@ -2798,6 +2834,8 @@ def CounselorDashboard(request, coun_id=None, initial_view=None):
         'class_and_sections': class_and_sections,
         'class_counts': class_counts,
         'unique_streams': unique_streams,
+        'intake_sessions': _counselor_intake_sessions_for_filter(),
+        'current_intake_session': _counselor_current_intake_session_for_filter(),
         'total_is_followed_up_count': total_is_followed_up_count,
         'students_count': students_to_display.count() if hasattr(students_to_display, 'count') else len(students_to_display),
         'key': settings.RAZORPAY_API_KEY,
@@ -3773,6 +3811,8 @@ def _get_counselor_student_table_ajax(request, counselor, coun_id):
         'class_and_sections': class_and_sections,
         'class_counts': class_counts,
         'unique_streams': unique_streams,
+        'intake_sessions': _counselor_intake_sessions_for_filter(),
+        'current_intake_session': _counselor_current_intake_session_for_filter(),
         'coun_id': coun_id,
         'follow_up_data': {},
         'merged_data': [],

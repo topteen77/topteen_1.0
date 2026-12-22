@@ -47,6 +47,7 @@ urlpatterns = [
    path('send-parent-otp/', views.SendParentOtp.as_view(), name='send_parent_otp'),
    path('verify-parent-otp/', views.VerifyParentOtp.as_view(), name='verify_parent_otp'),
    path('link-parent-mobile/', views.LinkParentMobile.as_view(), name='link_parent_mobile'),
+   path('confirm-intake/', views.ConfirmIntakeView.as_view(), name="confirm_intake"),
    path('dashboard/',views.UserDashboard.as_view(),name="userdashboard"),
    path('user-feeds/',views.UserFeeds.as_view(),name="userfeeds"),
    path('logout/',views.logout,name="logout"),

@@ -1722,7 +1722,7 @@ function ttv2InitStudentTableAfterBodyInject() {
       });
     }
 
-    ['classes', 'streams', 'assessment', 'counselor_assigned', 'institute_slug_filter'].forEach(function (id) {
+    ['intake_session', 'classes', 'streams', 'assessment', 'counselor_assigned', 'institute_slug_filter'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el || el.dataset.ttv2Bound) return;
       el.dataset.ttv2Bound = '1';

@@ -88,6 +88,9 @@
         <th class="ttv2-col-index ttv2-sticky-col">S. no.</th>
         <th class="ttv2-col-student ttv2-sticky-col">Student</th>
         <th>Class</th>
+        {% if intake_sessions is defined and intake_sessions %}
+        <th>Session</th>
+        {% endif %}
         {% if institute_package_mode is defined and institute_package_mode %}
         <th>Psychometric package</th>
         {% elif psychometric_packages_enabled is defined and psychometric_packages_enabled %}
@@ -267,6 +270,18 @@
               </div>
             </td>
             <td>{% if _class_section and _class_section.class_and_section %}{{ _class_section.class_and_section }}{% else %}-{% endif %}</td>
+            {% if intake_sessions is defined and intake_sessions %}
+            <td>
+              {% if ts and ts.display_intake_label() %}
+                <span class="ttv2-session-chip">{{ ts.display_intake_label() }}</span>
+                {% if ts.display_intake_status() %}
+                  <span class="text-muted small">{{ ts.display_intake_status() }}</span>
+                {% endif %}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            {% endif %}
             {% if (institute_package_mode is defined and institute_package_mode) or (psychometric_packages_enabled is defined and psychometric_packages_enabled) %}
             <td class="small">
               {% set _row_pkg = namespace(labels=[]) %}
@@ -609,7 +624,7 @@
         {% endfor %}
       {% else %}
       <tr>
-        <td colspan="{% set col_count = 8 %}{% if _show_row_select %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_stream %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_institute %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_created %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_remarks %}{% set col_count = col_count + 1 %}{% endif %}{{ col_count }}" class="text-center py-5">
+        <td colspan="{% set col_count = 8 %}{% if _show_row_select %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_stream %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_institute %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_created %}{% set col_count = col_count + 1 %}{% endif %}{% if table_config.show_remarks %}{% set col_count = col_count + 1 %}{% endif %}{% if intake_sessions is defined and intake_sessions %}{% set col_count = col_count + 1 %}{% endif %}{{ col_count }}" class="text-center py-5">
           <div class="d-flex flex-column align-items-center">
             <i class='bx bx-user-x fs-48 text-gray mb-3'></i>
             <h4 class="fs-18 fw-semibold mb-2">No Students Found</h4>

@@ -350,6 +350,15 @@
                   <strong>Grade:</strong> {{ class_label }}
                 </div>
                 {% endif %}
+                {% set session_label = user.get_display_intake_label() %}
+                {% if session_label %}
+                <div class="mb-3">
+                  <strong>Intake session:</strong> {{ session_label }}
+                  {% if user.get_display_intake_status() %}
+                    <span class="text-muted">{{ user.get_display_intake_status() }}</span>
+                  {% endif %}
+                </div>
+                {% endif %}
                 {% if user_profile.schoolname %}
                 <div class="mb-3">
                   <strong>School:</strong> {{ user_profile.schoolname }}

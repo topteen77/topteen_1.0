@@ -4085,6 +4085,27 @@ body.ttv2-shell .ttv2-student-meta{
   color: var(--c-text3, var(--ttv2-muted));
   line-height: 1.35;
 }
+body.ttv2-shell .ttv2-student-session{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+body.ttv2-shell .ttv2-session-chip{
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+body.ttv2-shell .ttv2-session-status{
+  font-size: 11px;
+  color: var(--c-text3, var(--ttv2-muted));
+}
 body.ttv2-shell .ttv2-student-info-lines{
   margin-top: 6px;
   display:flex;
