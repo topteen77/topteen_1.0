@@ -454,7 +454,10 @@ class StudentManagement(BaseModel):
 
             if not intake_session_enabled() or not self.student_id:
                 return ""
-            return intake_display_for_user(self.student).get("session") or ""
+            attached = getattr(self, "intake_session_label", None)
+            if attached:
+                return attached
+            return intake_display_for_user(self.student).get("session") or "Not set"
         except Exception:
             return ""
 
@@ -465,6 +468,9 @@ class StudentManagement(BaseModel):
 
             if not intake_session_enabled() or not self.student_id:
                 return ""
+            attached = getattr(self, "intake_session_status", None)
+            if attached is not None:
+                return attached
             return intake_display_for_user(self.student).get("status_label") or ""
         except Exception:
             return ""

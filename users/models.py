@@ -324,7 +324,7 @@ class User(BaseModel,AbstractBaseUser, PermissionsMixin):
 
             if not intake_session_enabled():
                 return ""
-            return intake_display_for_user(self).get("session") or ""
+            return intake_display_for_user(self).get("session") or "Not set"
         except Exception:
             return ""
 

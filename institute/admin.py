@@ -362,6 +362,34 @@ class ClassAndSectionAdmin(admin.ModelAdmin):
     
 admin.site.register(ClassAndSection,ClassAndSectionAdmin)
 
+
+class StudentManagementSessionFilter(admin.SimpleListFilter):
+    title = "Intake session"
+    parameter_name = "intake_session"
+
+    def lookups(self, request, model_admin):
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return []
+            return [
+                (
+                    session.code,
+                    "%s%s" % (session.code, " · Current" if session.is_current else ""),
+                )
+                for session in AcademicSession.objects.filter(is_active=True).order_by("-code")
+            ]
+        except Exception:
+            return []
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return queryset.filter(student__intakes__academic_session__code=value).distinct()
+
+
 class StudentManagementAdmin(admin.ModelAdmin):
     list_display = [
         "student_name",
@@ -376,6 +404,28 @@ class StudentManagementAdmin(admin.ModelAdmin):
     readonly_fields = ["created", "modified"]
     list_select_related = ("student", "institute", "class_and_section")
     list_filter = [("institute", RelatedOnlyFieldListFilter)]
+
+    def get_list_display(self, request):
+        display = list(self.list_display)
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled() and "intake_session" in display:
+                display.remove("intake_session")
+        except Exception:
+            pass
+        return display
+
+    def get_list_filter(self, request):
+        filters = list(self.list_filter)
+        try:
+            from institute.session_utils import intake_session_enabled
+
+            if intake_session_enabled():
+                filters.append(StudentManagementSessionFilter)
+        except Exception:
+            pass
+        return filters
     search_fields = [
         "student__name",
         "student__email",
