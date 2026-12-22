@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.signing import Signer
 from django.shortcuts import get_object_or_404
 from .models import SkilllabCoursePayment
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect, JsonResponse
 import re
 from payments.payment.icicieazypay import IciciEazyPayService
 from payments.models import Payment
@@ -36,6 +36,7 @@ from users.skilllab_dashboard import (
     skilllab_course_completed,
     skilllab_course_certificate_url,
 )
+from skilllab.course_rename import resolve_skilllab_course_slug
 from skilllab.learner_header import (
     enrich_skilllab_header_context,
     related_skilllab_courses,
@@ -346,6 +347,9 @@ class SkillLabCourseDetail(TemplateView):
         ])
     
     def get(self, request,skilllab_slug, *args, **kwargs):
+        course, redirect_needed = resolve_skilllab_course_slug(skilllab_slug)
+        if redirect_needed and course is not None:
+            return HttpResponsePermanentRedirect(course.url())
         return render(request, self.template_name, self.get_context(request,skilllab_slug,*args, **kwargs))
 
 @method_decorator(login_required(login_url=reverse_lazy('users:login')), name='dispatch')
@@ -689,6 +693,13 @@ class SkillLabCourseLearningView(TemplateView):
         return ctx
 
     def get(self, request, course_slug, *args, **kwargs):
+        course, redirect_needed = resolve_skilllab_course_slug(course_slug)
+        if redirect_needed and course is not None:
+            target = reverse("skilllabcourse:course_learning", kwargs={"course_slug": course.slug})
+            query = request.META.get("QUERY_STRING")
+            if query:
+                target = "{}?{}".format(target, query)
+            return HttpResponsePermanentRedirect(target)
         ctx = self.get_context(request, course_slug, *args, **kwargs)
         return render(request, self.template_name, ctx)
 
