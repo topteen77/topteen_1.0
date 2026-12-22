@@ -229,6 +229,17 @@
             <div class="card counselor-filter-card mb-0 w-100 border-0">
               <div class="card-body p-0">
                 <form id="filter-form" method="get" class="row g-3 align-items-stretch align-items-lg-end">
+                  {% if intake_sessions is defined and intake_sessions %}
+                  <div class="col-12 col-sm-6 col-lg-2">
+                    <label for="intake_session" class="form-label text-gray fs-12 mb-1">Intake session</label>
+                    <select name="intake_session" id="intake_session" class="form-control custom-input w-100" aria-label="Intake session">
+                      <option value="all" {% if request.GET.get('intake_session') == 'all' %}selected{% endif %}>All sessions</option>
+                      {% for session in intake_sessions %}
+                      <option value="{{ session.code }}" {% if (request.GET.get('intake_session') or current_intake_session) == session.code %}selected{% endif %}>{{ session.code }}{% if session.is_current %} · Current{% endif %}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  {% endif %}
                   <div class="col-12 col-sm-6 col-lg-2">
                     <label for="classes" class="form-label text-gray fs-12 mb-1">Classes</label>
                     <select name="class_and_section" id="classes" class="form-control custom-input w-100">
@@ -312,6 +323,9 @@
                   <tr>
                     <th scope="col">S.No.</th>
                     <th scope="col">Class</th>
+                    {% if intake_sessions is defined and intake_sessions %}
+                    <th scope="col">Intake session</th>
+                    {% endif %}
                     <th scope="col">Name</th>
                     <th scope="col">Email</th>
                     <th scope="col">Contact</th>
@@ -332,6 +346,18 @@
                         {% endif %}
                       </td>
                       <td>{{ stu_info.student.class_and_section.class_and_section }}</td>
+                      {% if intake_sessions is defined and intake_sessions %}
+                      <td>
+                        {% if stu_info.student.display_intake_label() %}
+                          {{ stu_info.student.display_intake_label() }}
+                          {% if stu_info.student.display_intake_status() %}
+                            <span class="text-muted">{{ stu_info.student.display_intake_status() }}</span>
+                          {% endif %}
+                        {% else %}
+                          -
+                        {% endif %}
+                      </td>
+                      {% endif %}
                       <td>{{ stu_info.student.student.name }}</td>
                       <td>{{ stu_info.student.student.email }}</td>
                       <td>{{ stu_info.student.student.mobile }}</td>

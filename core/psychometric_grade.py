@@ -77,6 +77,17 @@ def student_class_display(user, student_management=None) -> str:
             sm = None
 
     class_text = ''
+    try:
+        from institute.intake_service import current_intake_for_user
+        from institute.session_utils import intake_session_enabled
+
+        if intake_session_enabled() and user:
+            intake = current_intake_for_user(user)
+            intake_class = (getattr(intake, 'class_label', None) or '').strip() if intake else ''
+            if intake_class and intake_class.lower() not in blank:
+                return _pretty_class_label(intake_class)
+    except Exception:
+        pass
     if sm is not None and getattr(sm, 'class_and_section_id', None):
         section = getattr(sm, 'class_and_section', None)
         class_text = (getattr(section, 'class_and_section', None) or '').strip()

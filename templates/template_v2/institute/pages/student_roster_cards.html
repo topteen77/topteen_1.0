@@ -138,6 +138,14 @@
                     {% if cas and cas.stream %} · {{ cas.stream }}{% endif %}
                     {% if _adv %} · Advisor: {{ _adv }}{% endif %}
                   </div>
+                  {% if sm.display_intake_label() %}
+                  <div class="ttv2-student-session">
+                    <span class="ttv2-session-chip">{{ sm.display_intake_label() }}</span>
+                    {% if sm.display_intake_status() %}
+                    <span class="ttv2-session-status">{{ sm.display_intake_status() }}</span>
+                    {% endif %}
+                  </div>
+                  {% endif %}
                 </div>
               </div>
               <div class="ttv2-student-info-lines">

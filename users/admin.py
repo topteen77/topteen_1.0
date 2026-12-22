@@ -646,6 +646,13 @@ class UserAdmin(admin.ModelAdmin):
             except ValueError:
                 idx = 3
             display.insert(idx, 'student_class')
+            try:
+                from institute.session_utils import intake_session_enabled
+
+                if intake_session_enabled() and 'student_intake' not in display:
+                    display.insert(display.index('student_class') + 1, 'student_intake')
+            except Exception:
+                pass
         return display
 
     def get_list_filter(self, request):
@@ -727,6 +734,22 @@ class UserAdmin(admin.ModelAdmin):
                     return '%s (%s)' % (label, cas.stream)
                 return label
         return '—'
+
+    @admin.display(description='Intake session')
+    def student_intake(self, obj):
+        try:
+            from institute.intake_service import intake_display_for_user
+            from institute.session_utils import intake_session_enabled
+
+            if not intake_session_enabled():
+                return '—'
+            info = intake_display_for_user(obj)
+            if not info.get('session'):
+                return '—'
+            status = info.get('status_label') or (info.get('status') or '').replace('_', ' ').title()
+            return ('%s · %s' % (info['session'], status)).strip(' ·')
+        except Exception:
+            return '—'
 
     def admin_password_reset(self, obj):
         if not obj or not obj.pk:
