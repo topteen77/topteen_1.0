@@ -8217,7 +8217,10 @@ class InstituteCsvStudentCreateView(TemplateView):
                 mobile=row["mobile"],
                 email=row["email"],
                 password=password,
+                skip_avatar=True,
             )
+            from users.task import enqueue_user_avatar
+            enqueue_user_avatar(student)
             stu_manage = StudentManagement(
                 institute=institute,
                 student=student,
@@ -8419,7 +8422,10 @@ class InstitutePostMatricCsvStudentCreateView(TemplateView):
                 mobile=row["mobile"],
                 email=row["email"],
                 password=password,
+                skip_avatar=True,
             )
+            from users.task import enqueue_user_avatar
+            enqueue_user_avatar(student)
             user_profile, _created = UserProfile.objects.get_or_create(user=student)
             if row.get("gender"):
                 user_profile.gender = get_gender_value(row.get("gender"))

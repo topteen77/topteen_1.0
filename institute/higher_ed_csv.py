@@ -242,7 +242,10 @@ class InstituteHigherEdCsvStudentCreateView(TemplateView):
                 mobile=row["mobile"],
                 email=row["email"],
                 password=password,
+                skip_avatar=True,
             )
+            from users.task import enqueue_user_avatar
+            enqueue_user_avatar(student)
             stu_manage = StudentManagement.objects.create(
                 institute=institute,
                 student=student,
