@@ -201,14 +201,6 @@
                         <span>Open report</span>
                       </button>
                     {% endif %}
-                    {% set _counselor_roster = (student_roster_assessments.get(u.id) if (student_roster_assessments is defined and u and student_roster_assessments.get(u.id)) else none) %}
-                    {% if _counselor_roster and _counselor_roster.attempt_summary and _counselor_roster.attempt_summary.lines %}
-                    <div class="ttv2-student-attempt-summary">
-                      {% for _line in _counselor_roster.attempt_summary.lines %}
-                      <div>{{ _line }}</div>
-                      {% endfor %}
-                    </div>
-                    {% endif %}
                   {% else %}
                     <span class="badge bg-secondary">-</span>
                   {% endif %}
