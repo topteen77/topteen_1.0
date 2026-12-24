@@ -1,5 +1,6 @@
 from datetime import datetime, date, timedelta
 import json
+import re
 from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import render
@@ -710,12 +711,20 @@ def apply_student_filters(students_data, request, results_data=None):
             else:
                 queryset = queryset.filter(class_and_section__class_and_section=class_filter)
         
-        # Apply name filter (students page search covers name or email)
+        # Students page search covers name, email, phone, and class.
+        # A sheet email such as 9812700499-cl10@yopmail.com still finds the
+        # existing student by the phone digits in that email.
         if name_filter:
-            queryset = queryset.filter(
+            search_q = (
                 Q(student__name__icontains=name_filter)
                 | Q(student__email__icontains=name_filter)
+                | Q(student__mobile__icontains=name_filter)
+                | Q(class_and_section__class_and_section__icontains=name_filter)
             )
+            phone_match = re.search(r"[6-9]\d{9}", name_filter)
+            if phone_match:
+                search_q = search_q | Q(student__mobile__icontains=phone_match.group(0))
+            queryset = queryset.filter(search_q)
 
         if counselor_assigned in ("yes", "no"):
             _m2m_adv = Exists(
@@ -832,11 +841,23 @@ def apply_student_filters(students_data, request, results_data=None):
                         student = inner
                 else:
                     student = getattr(row, 'student', None)
+                class_label = ''
+                section = getattr(student, 'class_and_section', None) if student is not None else None
+                if section is None and hasattr(row, 'class_and_section'):
+                    section = row.class_and_section
+                if section is not None:
+                    class_label = getattr(section, 'class_and_section', None) or ''
                 hay = ' '.join([
                     getattr(student, 'name', None) or '',
                     getattr(student, 'email', None) or '',
+                    getattr(student, 'mobile', None) or '',
+                    class_label,
                 ]).lower()
-                return nl in hay
+                if nl in hay:
+                    return True
+                phone_match = re.search(r"[6-9]\d{9}", name_filter)
+                mobile = ''.join(ch for ch in (getattr(student, 'mobile', None) or '') if ch.isdigit())
+                return bool(phone_match) and phone_match.group(0) in mobile
 
             filtered_data = [s for s in filtered_data if _name_ok(s)]
 

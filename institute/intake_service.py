@@ -295,48 +295,100 @@ def record_uploaded_student(student_management):
         return None
 
 
-def record_existing_upload_row(row, institute):
-    """Re-upload of an existing student still gets the current upload-date session."""
-    if not intake_session_enabled():
-        return None
+def _upload_person_name(value):
+    return " ".join((value or "").strip().lower().split())
+
+
+def find_existing_upload_user(row):
+    """
+    Match a CSV row to an existing student the same way upload preflight does.
+
+    The sheet email may be new while the old account still has the same name
+    and mobile. Name matching ignores extra spaces and letter case.
+    """
     email = (row.get("email") or "").strip()
-    user = None
+    name = (row.get("name") or "").strip()
+    mobile = (row.get("mobile") or "").strip()
+    person = _upload_person_name(name)
     if email:
-        user = User.objects.filter(email__iexact=email).first()
-    if user is None:
-        name = (row.get("name") or "").strip()
-        mobile = (row.get("mobile") or "").strip()
-        if name and mobile:
-            user = User.objects.filter(name__iexact=name, mobile=mobile).first()
+        owner = User.objects.filter(email__iexact=email).first()
+        if owner and (not person or _upload_person_name(owner.name) == person):
+            return owner
+    if person and mobile:
+        for user in User.objects.filter(mobile=mobile).only("id", "name", "email", "mobile"):
+            if _upload_person_name(user.name) == person:
+                return user
+    return None
+
+
+def _class_for_upload_row(row):
+    class_section = (row.get("class_section") or row.get("class_and_section") or "").strip()
+    if not class_section:
+        return "", None
+    stream = (row.get("stream") or "").strip() or None
+    existing = ClassAndSection.objects.filter(class_and_section=class_section).order_by("id")
+    if stream:
+        class_obj = existing.filter(stream=stream).first() or existing.first()
+    else:
+        class_obj = existing.first()
+    if class_obj is None:
+        class_obj = ClassAndSection.objects.create(
+            class_and_section=class_section,
+            stream=stream,
+        )
+    return class_section, class_obj
+
+
+def record_existing_upload_row(row, institute):
+    """
+    Re-upload of an existing student restores the school roster row and
+    writes the current upload-date session.
+    """
+    if institute is None:
+        return None
+    user = find_existing_upload_user(row)
     if user is None:
         return None
+
+    class_section, class_obj = _class_for_upload_row(row)
     student_management = (
-        StudentManagement.objects.filter(student=user, institute=institute)
+        StudentManagement.objects.complete()
+        .filter(student=user, institute=institute)
         .select_related("class_and_section", "institute", "student")
+        .order_by("-id")
         .first()
     )
     if student_management is None:
-        return None
-
-    class_section = (row.get("class_section") or row.get("class_and_section") or "").strip()
-    if class_section:
-        class_obj, _created = ClassAndSection.objects.get_or_create(
-            class_and_section=class_section,
-            defaults={"stream": (row.get("stream") or None)},
+        student_management = StudentManagement(
+            institute=institute,
+            student=user,
+            class_and_section=class_obj,
         )
-        if student_management.class_and_section_id != class_obj.id:
+        student_management.save()
+    else:
+        changed = []
+        if student_management.object_status != choices.ObjectStatus.ACTIVE:
+            student_management.object_status = choices.ObjectStatus.ACTIVE
+            changed.append("object_status")
+        if class_obj is not None and student_management.class_and_section_id != class_obj.id:
             student_management.class_and_section = class_obj
-            student_management.save(update_fields=["class_and_section", "modified"])
+            changed.append("class_and_section")
+        if changed:
+            changed.append("modified")
+            student_management.save(update_fields=changed)
 
+    if not intake_session_enabled():
+        return student_management
     try:
-        return record_student_intake(
+        record_student_intake(
             student_management.student,
             student_management=student_management,
             class_label=class_section,
             confirmed=True,
         )
     except Exception:
-        return None
+        return student_management
+    return student_management
 
 
 def confirm_student_intake(user, *, session_code, class_label, school_name):

@@ -5,7 +5,7 @@
       <div class="ttv2-sp-hero-copy">
         <h1 class="ttv2-sp-title mb-1">Student intelligence</h1>
         <p class="ttv2-sp-sub mb-0">
-          Student view — search by name, class, email, then refine with filters.
+          Student view — search by name, class, email, or phone, then refine with filters.
         </p>
         {% set _scope_role = ttv2_students_role|default('') %}
         {% set _scope_slug = (request.GET.get('institute_slug') or '')|trim %}
@@ -243,7 +243,7 @@
                      name="student_name"
                      id="student_name"
                      class="form-control custom-input"
-                     placeholder="Name, class, email, or school…"
+                     placeholder="Name, class, email, or phone…"
                      value="{{ request.GET.get('student_name','') }}">
             </div>
             {% if ttv2_students_role is defined and ttv2_students_role in ('institute_group', 'marketing_group') %}
@@ -410,6 +410,19 @@
         </div>
       </div>
     </div>
+    {% if csv_upload_summary and csv_upload_summary.text %}
+    <div id="ttv2CsvUploadSummary"
+         class="alert {% if csv_upload_summary.ok %}alert-success{% else %}alert-danger{% endif %} alert-dismissible fade show mb-2 py-2 ps-3 pe-2"
+         role="alert">
+      <div class="d-flex align-items-start gap-2">
+        <span class="flex-grow-1">{{ csv_upload_summary.text }}</span>
+        <button type="button"
+                class="btn-close flex-shrink-0 mt-1"
+                data-bs-dismiss="alert"
+                aria-label="Close"></button>
+      </div>
+    </div>
+    {% endif %}
     <div id="ttv2StudentRosterFlash"
          class="alert alert-dismissible fade mb-2 py-2 ps-3 pe-2 d-none"
          role="alert">
