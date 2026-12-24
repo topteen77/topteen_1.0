@@ -7430,3 +7430,15 @@ html[data-ttv2-theme="dark"] body.ttv2-shell .ttv2-page-nav{
     right: 0;
   }
 }
+
+.ttv2-student-attempt-note,
+.ttv2-student-attempt-summary{
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: #475569;
+}
+.ttv2-student-attempt-summary{
+  margin: 8px 2px 0;
+}

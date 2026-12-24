@@ -29,8 +29,9 @@
             {% set fu = (ttv2_followup_latest_map.get(sm.id) if (ttv2_followup_latest_map is defined and ttv2_followup_latest_map) else none) %}
             {% set td = (r.test_details if (r and r.test_details) else {}) %}
             {% set _cls = ((cas.class_and_section if (cas and cas.class_and_section) else '')|lower) %}
-            {% set is_class10 = ('10' in _cls) %}
-            {% set is_senior = (('11' in _cls) or ('12' in _cls)) %}
+            {% set _class_num = (_cls|class_number) %}
+            {% set is_class10 = (_class_num == 10) or ('10' in _cls) %}
+            {% set is_senior = ((_class_num is not none) and (_class_num >= 11)) or ('11' in _cls) or ('12' in _cls) %}
             {% set _class10_labels = ['Personality', 'Career interest', 'Aptitude'] %}
             {% set _class12_labels = ['Personality', 'Motivation', 'Career interest', 'Aptitude'] %}
             {% if is_class10 %}
@@ -199,6 +200,14 @@
                         <i class="bx bx-bar-chart-alt-2" aria-hidden="true"></i>
                         <span>Open report</span>
                       </button>
+                    {% endif %}
+                    {% set _counselor_roster = (student_roster_assessments.get(u.id) if (student_roster_assessments is defined and u and student_roster_assessments.get(u.id)) else none) %}
+                    {% if _counselor_roster and _counselor_roster.attempt_summary and _counselor_roster.attempt_summary.lines %}
+                    <div class="ttv2-student-attempt-summary">
+                      {% for _line in _counselor_roster.attempt_summary.lines %}
+                      <div>{{ _line }}</div>
+                      {% endfor %}
+                    </div>
                     {% endif %}
                   {% else %}
                     <span class="badge bg-secondary">-</span>
