@@ -1013,12 +1013,15 @@ def flash_csv_student_upload_summary(
     no_credits=0,
     other_errors=0,
     email_changes=None,
+    session_updated=0,
 ):
     """One toast for the whole CSV instead of a banner per skipped email."""
     if processed <= 0:
         return
 
     parts = [f"{created} new created", f"{already_exist} already exist"]
+    if session_updated:
+        parts.append(f"{session_updated} session updated")
     if invalid_email:
         parts.append(f"{invalid_email} invalid email")
     if invalid_mobile:
@@ -1040,10 +1043,36 @@ def flash_csv_student_upload_summary(
         summary += " " + " ".join(shown)
         if len(changes) > 8:
             summary += f" and {len(changes) - 8} more."
-    if created:
+    if created or already_exist:
         messages.success(request, summary)
     else:
         messages.error(request, summary)
+    try:
+        request.session["csv_upload_summary"] = {
+            "text": summary,
+            "ok": bool(created or already_exist),
+        }
+        request.session.modified = True
+    except Exception:
+        pass
+
+
+def attach_csv_upload_summary(request, ctx):
+    """Keep the last CSV upload summary on the students page after redirect."""
+    summary = None
+    try:
+        summary = request.session.get("csv_upload_summary")
+    except Exception:
+        summary = None
+    if not summary:
+        return
+    ctx["csv_upload_summary"] = summary
+    if (request.GET.get("ttv2_partial") or "") == "1":
+        try:
+            request.session.pop("csv_upload_summary", None)
+            request.session.modified = True
+        except Exception:
+            pass
 
 
 def _render_ttv2_tieup_payments_partial(request, ctx):
@@ -3440,6 +3469,7 @@ class MarketingGroupDashboardView(TemplateView):
             ctx["intake_sessions"] = _intake_sessions_for_filter()
             ctx["current_intake_session"] = _current_intake_session_for_filter()
             ctx["institute"] = _resolve_dashboard_institute_from_request(request)
+            attach_csv_upload_summary(request, ctx)
         if ctx["ttv2_page"] == "credits":
             group_admin = request.user
             _scoped_cr = (
@@ -4352,6 +4382,7 @@ class InstituteGroupDashboardView(TemplateView):
             ctx["intake_sessions"] = _intake_sessions_for_filter()
             ctx["current_intake_session"] = _current_intake_session_for_filter()
             ctx["institute"] = _resolve_dashboard_institute_from_request(request)
+            attach_csv_upload_summary(request, ctx)
         from institute.tieup_billing import attach_group_tieup_payment_ctx
 
         status_filter = None
@@ -5626,6 +5657,7 @@ class InstituteDashboardView(TemplateView):
         ctx["class_and_sections"]=class_and_sections
         ctx["intake_sessions"] = _intake_sessions_for_filter()
         ctx["current_intake_session"] = _current_intake_session_for_filter()
+        attach_csv_upload_summary(request, ctx)
         ctx["ttv2_dashboard_body_role"] = "institute"
         if institute:
             from institute.psychometric_packages import (
@@ -8238,9 +8270,11 @@ class InstituteCsvStudentCreateView(TemplateView):
             )
             imported_ok += 1
         from institute.intake_service import record_existing_upload_row
+        updated_existing = 0
         for row in plan.get("already") or []:
-            record_existing_upload_row(row, institute)
-        if imported_ok:
+            if record_existing_upload_row(row, institute):
+                updated_existing += 1
+        if imported_ok or updated_existing:
             update_student_data.delay(institute.id, institute.name)
 
         create_institute_log.delay(institute.id, error_list, len(parsed))
@@ -8251,6 +8285,7 @@ class InstituteCsvStudentCreateView(TemplateView):
             already_exist=len(plan["already"]),
             other_errors=other_errors,
             email_changes=plan.get("email_changes"),
+            session_updated=updated_existing,
         )
 
         return HttpResponseRedirect(referer)
@@ -8444,9 +8479,11 @@ class InstitutePostMatricCsvStudentCreateView(TemplateView):
             )
             imported_ok += 1
         from institute.intake_service import record_existing_upload_row
+        updated_existing = 0
         for row in plan.get("already") or []:
-            record_existing_upload_row(row, institute)
-        if imported_ok:
+            if record_existing_upload_row(row, institute):
+                updated_existing += 1
+        if imported_ok or updated_existing:
             update_student_data.delay(institute.id, institute.name)
 
         create_institute_log.delay(institute.id, error_list, len(parsed))
@@ -8457,6 +8494,7 @@ class InstitutePostMatricCsvStudentCreateView(TemplateView):
             already_exist=len(plan["already"]),
             other_errors=other_errors,
             email_changes=plan.get("email_changes"),
+            session_updated=updated_existing,
         )
 
         return HttpResponseRedirect(referer)

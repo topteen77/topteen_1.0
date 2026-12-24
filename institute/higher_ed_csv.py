@@ -271,9 +271,11 @@ class InstituteHigherEdCsvStudentCreateView(TemplateView):
             )
             imported_ok += 1
         from institute.intake_service import record_existing_upload_row
+        updated_existing = 0
         for row in plan.get("already") or []:
-            record_existing_upload_row(row, institute)
-        if imported_ok:
+            if record_existing_upload_row(row, institute):
+                updated_existing += 1
+        if imported_ok or updated_existing:
             update_student_data.delay(institute.id, institute.name)
 
         create_institute_log.delay(institute.id, error_list, len(parsed))
@@ -282,6 +284,7 @@ class InstituteHigherEdCsvStudentCreateView(TemplateView):
             processed=len(parsed),
             created=imported_ok,
             already_exist=len(plan["already"]),
+            session_updated=updated_existing,
             other_errors=other_errors,
             email_changes=plan.get("email_changes"),
         )
