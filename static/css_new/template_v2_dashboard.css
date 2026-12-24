@@ -7431,14 +7431,78 @@ html[data-ttv2-theme="dark"] body.ttv2-shell .ttv2-page-nav{
   }
 }
 
-.ttv2-student-attempt-note,
-.ttv2-student-attempt-summary{
-  margin-top: 4px;
+.ttv2-student-attempt-meta{
+  margin-top: 3px;
   font-size: 11px;
   line-height: 1.35;
-  font-weight: 500;
-  color: #475569;
+  font-weight: 600;
+  color: #334155;
 }
-.ttv2-student-attempt-summary{
-  margin: 8px 2px 0;
+body.ttv2-shell .ttv2-student-attempt-box{
+  cursor: pointer;
+  border-radius: 8px;
+}
+body.ttv2-shell .ttv2-student-attempt-box:hover{
+  background: rgba(99, 102, 241, 0.06);
+}
+.ttv2-attempt-modal{
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+}
+.ttv2-attempt-modal.is-open{
+  display: flex;
+}
+.ttv2-attempt-dialog{
+  width: min(560px, 100%);
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+.ttv2-attempt-dialog header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.ttv2-attempt-dialog h2{
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ttv2-attempt-dialog table{
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ttv2-attempt-dialog th,
+.ttv2-attempt-dialog td{
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #f1f5f9;
+}
+.ttv2-attempt-dialog th{
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  background: #f8fafc;
+}
+.ttv2-attempt-dialog tbody tr{
+  cursor: pointer;
+}
+.ttv2-attempt-dialog tbody tr:hover{
+  background: #f8fafc;
+}
+.ttv2-attempt-dialog td:last-child{
+  color: #4f46e5;
+  font-weight: 600;
 }
