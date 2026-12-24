@@ -188,10 +188,57 @@
 				</div>
 				<!--end::Statistics-->
 				
+				{% if attempt_summary %}
+				<div class="alert alert-light-primary mb-6">{{ attempt_summary }}</div>
+				{% endif %}
+				{% if class10_report_url %}
+				<div class="mb-6">
+					<a href="{{ class10_report_url }}" class="btn btn-primary" target="_blank" rel="noopener">Open psychometric report</a>
+				</div>
+				{% endif %}
+				{% if class10_rows %}
+				<div class="card mb-6">
+					<div class="card-header">
+						<h3 class="card-title fw-bolder">Class 10 attempts</h3>
+					</div>
+					<div class="card-body pt-0">
+						<div class="table-responsive">
+							<table class="table align-middle table-row-dashed fs-6 gy-5">
+								<thead>
+									<tr class="text-start text-muted fw-bolder fs-7 text-uppercase gs-0">
+										<th>Assessment</th>
+										<th>Status</th>
+										<th>Attempt</th>
+										<th>Report</th>
+									</tr>
+								</thead>
+								<tbody>
+									{% for row in class10_rows %}
+									<tr>
+										<td>{{ row.label }}</td>
+										<td>{% if row.completed %}Completed{% else %}Not attempted{% endif %}</td>
+										<td>{{ row.attempt_note or '-' }}</td>
+										<td>
+											{% if row.report_url %}
+											<a href="{{ row.report_url }}" target="_blank" rel="noopener">Open</a>
+											{% else %}
+											-
+											{% endif %}
+										</td>
+									</tr>
+									{% endfor %}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+				{% endif %}
+
+				{% if not class10_rows %}
 				<!--begin::Test Details Table-->
 				<div class="card">
 					<div class="card-header">
-						<h3 class="card-title fw-bolder">Test Details</h3>
+						<h3 class="card-title fw-bolder">Class 12 test details</h3>
 					</div>
 					<div class="card-body pt-0">
 						<div class="table-responsive">
@@ -226,7 +273,7 @@
 												{% endif %}
 											</td>
 											<td>
-												{% if data.score is not None %}
+												{% if data.score is not none %}
 													<span class="text-gray-800 fw-bolder">{{ data.score }}</span>
 												{% else %}
 													<span class="text-muted">-</span>
@@ -282,6 +329,7 @@
 					</div>
 				</div>
 				<!--end::Test Details Table-->
+				{% endif %}
 			</div>
 			<!--end::Card body-->
 		</div>

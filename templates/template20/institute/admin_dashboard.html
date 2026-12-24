@@ -150,7 +150,7 @@
           <div class="stat-card">
             <i class='bx bx-check-circle text-warning'></i>
             <div>
-              <p class="stat-value">{{ test_result_count|length if test_result_count else 0 }}</p>
+              <p class="stat-value">{% if test_result_count is number %}{{ test_result_count }}{% else %}{{ test_result_count|length if test_result_count else 0 }}{% endif %}</p>
               <p class="stat-label">Tests Completed</p>
             </div>
           </div>
@@ -323,7 +323,16 @@
 
       <!-- Students List -->
       <div class="table-card">
-        <h5>Recent Students ({{ students.paginator.count }})</h5>
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+          <h5 class="mb-0">Students ({{ students.paginator.count }})</h5>
+          <form method="get" action="{{ url('institute:admindashboard') }}" class="d-flex">
+            {% if request.GET.institute %}
+            <input type="hidden" name="institute" value="{{ request.GET.institute }}">
+            {% endif %}
+            <input type="text" name="student" class="form-control form-control-sm me-2" placeholder="Search student name, email, or phone" value="{{ request.GET.student|default('') }}">
+            <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+          </form>
+        </div>
         {% if students %}
         <div class="table-responsive">
           <table class="table table-hover">
@@ -340,21 +349,29 @@
             <tbody>
               {% for student in students %}
               <tr>
-                <td>{{ student.student.first_name|default('') }} {{ student.student.last_name|default('') }}</td>
+                <td>{{ student.student.name or student.student.email }}</td>
                 <td>{{ student.student.email|truncate(25) }}</td>
                 <td>{{ student.student.mobile|default('N/A') }}</td>
                 <td>{{ student.institute.name|truncate(20) if student.institute else 'N/A' }}</td>
                 <td>
-                  {% if student.get_test_result() %}
+                  {% if student.admin_test_completed %}
                   <span class="badge bg-success">Completed</span>
                   {% else %}
                   <span class="badge bg-warning">Pending</span>
                   {% endif %}
+                  {% if student.admin_attempt_note %}
+                  <div class="small text-muted">{{ student.admin_attempt_note }}</div>
+                  {% endif %}
                 </td>
                 <td>
-                  <a href="#" class="btn btn-sm btn-outline-primary">
-                    <i class='bx bx-show'></i>
+                  {% if student.admin_report_url %}
+                  <a href="{{ student.admin_report_url }}" class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener">
+                    <i class='bx bx-show'></i> Report
                   </a>
+                  {% else %}
+                  <span class="text-muted small">No report yet</span>
+                  {% endif %}
+                  <a href="/topteenadmin/managed/assessment/student/{{ student.student.id }}/test-history/" class="btn btn-sm btn-outline-secondary">History</a>
                 </td>
               </tr>
               {% endfor %}
@@ -368,7 +385,7 @@
           <ul class="pagination justify-content-center">
             {% if students.has_previous %}
             <li class="page-item">
-              <a class="page-link" href="?page={{ students.previous_page_number }}{% if request.GET.institute %}&institute={{ request.GET.institute }}{% endif %}">Previous</a>
+              <a class="page-link" href="?page={{ students.previous_page_number }}{% if request.GET.institute %}&institute={{ request.GET.institute }}{% endif %}{% if request.GET.student %}&student={{ request.GET.student }}{% endif %}">Previous</a>
             </li>
             {% endif %}
             {% for num in students.paginator.page_range %}
@@ -378,13 +395,13 @@
             </li>
             {% elif num > (students.number - 3) and num < (students.number + 3) %}
             <li class="page-item">
-              <a class="page-link" href="?page={{ num }}{% if request.GET.institute %}&institute={{ request.GET.institute }}{% endif %}">{{ num }}</a>
+              <a class="page-link" href="?page={{ num }}{% if request.GET.institute %}&institute={{ request.GET.institute }}{% endif %}{% if request.GET.student %}&student={{ request.GET.student }}{% endif %}">{{ num }}</a>
             </li>
             {% endif %}
             {% endfor %}
             {% if students.has_next %}
             <li class="page-item">
-              <a class="page-link" href="?page={{ students.next_page_number }}{% if request.GET.institute %}&institute={{ request.GET.institute }}{% endif %}">Next</a>
+              <a class="page-link" href="?page={{ students.next_page_number }}{% if request.GET.institute %}&institute={{ request.GET.institute }}{% endif %}{% if request.GET.student %}&student={{ request.GET.student }}{% endif %}">Next</a>
             </li>
             {% endif %}
           </ul>
@@ -411,7 +428,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <form method="post" action="{{ url('institute:createinstitutegroup') }}">
-        {{ csrf_input()|safe }}
+        {{ csrf_input_tag()|safe }}
         <div class="modal-body">
           <div class="mb-3">
             <label for="group_name" class="form-label">Group Name <span class="text-danger">*</span></label>
@@ -444,7 +461,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <form method="post" action="{{ url('institute:createclass') }}">
-        {{ csrf_input()|safe }}
+        {{ csrf_input_tag()|safe }}
         <div class="modal-body">
           <div class="mb-3">
             <label for="create_class" class="form-label">Class Name <span class="text-danger">*</span></label>

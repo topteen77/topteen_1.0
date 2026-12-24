@@ -28,7 +28,14 @@ def check_permissions(user, path):
 
     obj = None
     if len(paths) == 4 and paths[2] not in ('list', 'add'):
-        class_name = apps.get_model(paths[0], paths[1])
+        try:
+            class_name = apps.get_model(paths[0], paths[1])
+        except LookupError:
+            # Custom admin pages such as assessment/student/<id>/test-history
+            # are not model CRUD routes. The view applies its own login check.
+            return True
         obj = class_name.objects.get(pk=paths[3])
+    if len(paths) < 3:
+        return True
     perm = '{0}.{2}_{1}'.format(*paths[:3])
     return user.has_perm(perm, obj)

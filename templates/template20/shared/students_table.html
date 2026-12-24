@@ -134,8 +134,9 @@
           {% set result = (results_data.get(_student.id) if (results_data and _student and results_data.get(_student.id) is not none) else (results_data.get(_student) if (results_data and _student) else none)) %}
           {% set td = (result.test_details if (result and result.test_details) else {}) %}
           {% set _cls = ((_class_section.class_and_section if (_class_section and _class_section.class_and_section) else '')|lower) %}
-          {% set is_class10 = ('10' in _cls) %}
-          {% set is_senior = (('11' in _cls) or ('12' in _cls)) %}
+          {% set _class_num = (_cls|class_number) %}
+          {% set is_class10 = (_class_num == 10) or ('10' in _cls) %}
+          {% set is_senior = ((_class_num is not none) and (_class_num >= 11)) or ('11' in _cls) or ('12' in _cls) %}
           {% set _roster = (student_roster_assessments.get(_student.id) if (student_roster_assessments is defined and _student and student_roster_assessments.get(_student.id)) else none) %}
           {% set _class10_labels = ['Personality', 'Career interest', 'Aptitude'] %}
           {% set _class12_labels = ['Personality', 'Motivation', 'Career interest', 'Aptitude'] %}
@@ -454,6 +455,13 @@
                     </button>
                   {% else %}
                     <span class="ttv2-student-report-unavailable">No report yet</span>
+                  {% endif %}
+                  {% if _roster.attempt_summary and _roster.attempt_summary.lines %}
+                    <div class="ttv2-student-attempt-summary">
+                      {% for _line in _roster.attempt_summary.lines %}
+                      <div>{{ _line }}</div>
+                      {% endfor %}
+                    </div>
                   {% endif %}
                 {% elif result %}
                   {% if result.test_status == "completed" %}
