@@ -394,6 +394,13 @@ def environment(**options):
     env = Environment(**options)
     # Register escapejs first (required by course_learning.html and other Jinja templates)
     env.filters['escapejs'] = _escapejs
+    def _class_number_filter(value):
+        try:
+            from core.psychometric_grade import _parse_class_number
+            return _parse_class_number(value)
+        except Exception:
+            return None
+    env.filters['class_number'] = _class_number_filter
     env.filters['get_item'] = get_item
     env.filters['starts_with_bullet'] = starts_with_bullet
     env.filters['aptitude_remark_text'] = aptitude_remark_text

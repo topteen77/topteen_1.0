@@ -13,8 +13,9 @@
         {% set tl = (r.test_labels if (r and r.test_labels) else []) %}
         {% set has4 = (td.get('test4') is not none) %}
         {% set _cls = ((cas.class_and_section if (cas and cas.class_and_section) else '')|lower) %}
-        {% set is_class10 = ('10' in _cls) %}
-        {% set is_senior = (('11' in _cls) or ('12' in _cls)) %}
+        {% set _class_num = (_cls|class_number) %}
+        {% set is_class10 = (_class_num == 10) or ('10' in _cls) %}
+        {% set is_senior = ((_class_num is not none) and (_class_num >= 11)) or ('11' in _cls) or ('12' in _cls) %}
         {% set _roster = (student_roster_assessments.get(u.id) if (student_roster_assessments is defined and u and student_roster_assessments.get(u.id)) else none) %}
         {% set _pkg = namespace(labels=[]) %}
         {% if _roster and _roster.package_labels %}
@@ -274,7 +275,12 @@
             {% if _roster is not none and _roster.rows is defined and (_roster.rows|length) > 0 %}
               {% for _row in _roster.rows %}
               <div class="ttv2-student-barrow">
-                <div class="ttv2-student-barlabel">{{ _row.label }}</div>
+                <div class="ttv2-student-barlabel">
+                  {{ _row.label }}
+                  {% if _row.attempted and _row.attempt_note %}
+                  <div class="ttv2-student-attempt-note">{{ _row.attempt_note }}</div>
+                  {% endif %}
+                </div>
                 <div style="display:flex;justify-content:flex-end;">
                   {% if _row.attempted and _row.report_url %}
                   <button type="button"
@@ -319,6 +325,13 @@
             {% endfor %}
             {% endif %}
           </div>
+          {% if _roster is not none and _roster.attempt_summary and _roster.attempt_summary.lines %}
+          <div class="ttv2-student-attempt-summary">
+            {% for _line in _roster.attempt_summary.lines %}
+            <div>{{ _line }}</div>
+            {% endfor %}
+          </div>
+          {% endif %}
 
           <div class="ttv2-student-actions st-mob-btn">
             <div class="ttv2-student-actions-primary">

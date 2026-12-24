@@ -597,7 +597,10 @@ def build_roster_assessment_map(page_list, results_data) -> Dict[int, dict]:
         cas = getattr(sm, 'class_and_section', None)
         if cas and getattr(cas, 'class_and_section', None):
             class_label = str(cas.class_and_section).lower()
-        is_senior = ('11' in class_label) or ('12' in class_label)
+        from core.psychometric_grade import _parse_class_number
+
+        class_number = _parse_class_number(class_label)
+        is_senior = class_number is not None and class_number >= 11
         result = results_data.get(uid) if isinstance(results_data, dict) else None
         assignment_labels = labels_by_uid.get(int(uid)) or []
         student_institute = getattr(sm, 'institute', None)
@@ -623,6 +626,7 @@ def build_roster_assessment_map(page_list, results_data) -> Dict[int, dict]:
                 tests_started = False
         display['tests_started'] = bool(tests_started)
         display['can_assign_or_change_package'] = bool(package_mode and not tests_started)
+        display['class_number'] = class_number
         display['assign_package_url'] = ''
         if display['can_assign_or_change_package'] and student_institute and getattr(student_institute, 'slug', None):
             try:
@@ -633,6 +637,12 @@ def build_roster_assessment_map(page_list, results_data) -> Dict[int, dict]:
             except Exception:
                 display['assign_package_url'] = ''
         out[int(uid)] = display
+    try:
+        from institute.attempt_history import attach_attempt_history
+
+        attach_attempt_history(out)
+    except Exception:
+        pass
     return out
 
 

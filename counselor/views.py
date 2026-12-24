@@ -1167,14 +1167,13 @@ def get_results_data_for_students(students):
             if student_mgmt and student_mgmt.class_and_section:
                 class_name = student_mgmt.class_and_section.class_and_section
                 
-                # Extract class number
+                # Extract class number, including Roman labels such as X-B and XII.
                 class_number = None
                 try:
-                    numbers = re.findall(r'\d+', class_name)
-                    if numbers:
-                        class_number = int(numbers[0])
-                except (ValueError, IndexError):
-                    pass
+                    from core.psychometric_grade import _parse_class_number
+                    class_number = _parse_class_number(class_name)
+                except Exception:
+                    class_number = None
                 
                 # Determine system based on class
                 if class_number and class_number >= 11:
@@ -3854,6 +3853,14 @@ def _get_counselor_student_table_ajax(request, counselor, coun_id):
     except Exception:
         pass
     
+    try:
+        from institute.psychometric_packages import build_roster_assessment_map
+
+        page_rows = list(getattr(students_page, 'object_list', students_page) or [])
+        context['student_roster_assessments'] = build_roster_assessment_map(page_rows, results_data)
+    except Exception:
+        context['student_roster_assessments'] = {}
+
     if template_version == "v2":
         display = (request.GET.get("display") or "").strip().lower() or "cards"
         if display == "cards":
