@@ -23,9 +23,15 @@ ENABLED_CONTENT_STATUSES = {"COMPLETED", "COMPLETE", "SUCCESS"}
 ENABLED_VALIDATION_STATES = {"approved"}
 # Keep under typical nginx/gunicorn proxy timeouts (often 30–60s).
 UPSTREAM_HTTP_TIMEOUT = int(getattr(settings, "INDIAN_COLLEGES_HTTP_TIMEOUT", 12) or 12)
+UPSTREAM_CONNECT_TIMEOUT = float(
+    getattr(settings, "INDIAN_COLLEGES_CONNECT_TIMEOUT", 2) or 2
+)
+UPSTREAM_DOWN_TTL = int(getattr(settings, "INDIAN_COLLEGES_DOWN_TTL", 60) or 60)
 UPSTREAM_CACHE_TTL = int(getattr(settings, "INDIAN_COLLEGES_CACHE_TTL", 300) or 300)
 CONTEXT_CACHE_TTL = int(getattr(settings, "INDIAN_COLLEGES_CONTEXT_CACHE_TTL", 90) or 90)
 ENABLED_CACHE_TTL = int(getattr(settings, "INDIAN_COLLEGES_ENABLED_CACHE_TTL", 600) or 600)
+_UPSTREAM_DOWN_KEY = "indian_colleges:upstream_down"
+_upstream_down_until = 0.0
 # Soft deadline so the view returns before nginx 502s the worker.
 LIST_BUILD_DEADLINE_SEC = float(
     getattr(settings, "INDIAN_COLLEGES_LIST_DEADLINE_SEC", 18) or 18
@@ -125,49 +131,106 @@ def _cache_key(prefix: str, payload: Any) -> str:
     return f"indian_colleges:v2:{prefix}:{digest}"
 
 
+def _request_timeout(timeout: Optional[float] = None) -> Tuple[float, float]:
+    read_timeout = float(timeout or UPSTREAM_HTTP_TIMEOUT)
+    connect_timeout = min(float(UPSTREAM_CONNECT_TIMEOUT), read_timeout)
+    return (connect_timeout, read_timeout)
+
+
+def _upstream_marked_down() -> bool:
+    global _upstream_down_until
+    now = time.time()
+    if now < _upstream_down_until:
+        return True
+    try:
+        if _college_api_cache().get(_UPSTREAM_DOWN_KEY):
+            _upstream_down_until = now + min(2.0, float(UPSTREAM_DOWN_TTL))
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _mark_upstream_down() -> None:
+    global _upstream_down_until
+    _upstream_down_until = time.time() + float(UPSTREAM_DOWN_TTL)
+    try:
+        _college_api_cache().set(_UPSTREAM_DOWN_KEY, 1, UPSTREAM_DOWN_TTL)
+    except Exception:
+        pass
+
+
+def _clear_upstream_down() -> None:
+    global _upstream_down_until
+    _upstream_down_until = 0.0
+    try:
+        _college_api_cache().delete(_UPSTREAM_DOWN_KEY)
+    except Exception:
+        pass
+
+
 def _request_json(method: str, path: str, payload: Optional[Dict[str, Any]] = None, timeout: int = UPSTREAM_HTTP_TIMEOUT) -> Dict[str, Any]:
     base = _api_base()
     if not base:
         raise RuntimeError("INDIAN_COLLEGES_API_BASE is not configured")
+    if _upstream_marked_down():
+        raise RuntimeError("Indian colleges upstream is temporarily unavailable")
 
     url = f"{base}{path}"
-    response = requests.request(
-        method,
-        url,
-        json=payload if method.upper() != "GET" else None,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    data = response.json()
+    try:
+        response = requests.request(
+            method,
+            url,
+            json=payload if method.upper() != "GET" else None,
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=_request_timeout(timeout),
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.Timeout, requests.ConnectionError):
+        _mark_upstream_down()
+        raise
     if not isinstance(data, dict):
         raise ValueError(f"Unexpected response from {url}")
+    _clear_upstream_down()
     return data
 
 
-def _post_json(path: str, payload: Dict[str, Any], timeout: int = UPSTREAM_HTTP_TIMEOUT) -> Dict[str, Any]:
-    cache_key = _cache_key(f"post:{path}", payload)
-    c = _college_api_cache()
+def _cached_json(prefix: str, payload: Any, loader) -> Dict[str, Any]:
+    cache_key = _cache_key(prefix, payload)
+    cache_backend = _college_api_cache()
     try:
-        cached = c.get(cache_key)
+        cached = cache_backend.get(cache_key)
         if isinstance(cached, dict):
             return cached
     except Exception:
         pass
 
-    data = _request_json("POST", path, payload=payload, timeout=timeout)
+    data = loader()
     try:
-        c.set(cache_key, data, UPSTREAM_CACHE_TTL)
+        cache_backend.set(cache_key, data, UPSTREAM_CACHE_TTL)
     except Exception:
         pass
     return data
 
 
-def _get_json(path: str, timeout: int = 30) -> Dict[str, Any]:
-    return _request_json("GET", path, timeout=timeout)
+def _post_json(path: str, payload: Dict[str, Any], timeout: int = UPSTREAM_HTTP_TIMEOUT) -> Dict[str, Any]:
+    return _cached_json(
+        f"post:{path}",
+        payload,
+        lambda: _request_json("POST", path, payload=payload, timeout=timeout),
+    )
+
+
+def _get_json(path: str, timeout: int = UPSTREAM_HTTP_TIMEOUT) -> Dict[str, Any]:
+    return _cached_json(
+        f"get:{path}",
+        {},
+        lambda: _request_json("GET", path, timeout=timeout),
+    )
 
 
 def fetch_college_base_details(college_id: int) -> Dict[str, Any]:
@@ -1713,6 +1776,9 @@ def get_college_list_context_from_api(request) -> Dict[str, Any]:
     except Exception:
         pass
 
+    if _upstream_marked_down():
+        raise RuntimeError("Indian colleges upstream is temporarily unavailable")
+
     # Only one worker builds a cold context; others wait briefly for cache.
     lock_key = f"{context_cache_key}:lock"
     got_lock = False
@@ -1722,6 +1788,8 @@ def get_college_list_context_from_api(request) -> Dict[str, Any]:
         got_lock = True
     if not got_lock:
         for _ in range(40):
+            if _upstream_marked_down():
+                raise RuntimeError("Indian colleges upstream is temporarily unavailable")
             time.sleep(0.25)
             try:
                 cached_ctx = cache_backend.get(context_cache_key)
