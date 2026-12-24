@@ -236,10 +236,13 @@ class User(BaseModel,AbstractBaseUser, PermissionsMixin):
         return "{}".format(self.name)
         
     @classmethod
-    def create_user(cls,**kwargs):
+    def create_user(cls, skip_avatar=False, **kwargs):
         password = kwargs.pop('password', None) or '12345'
-        user = User.objects.create(**kwargs)
+        user = User(**kwargs)
         user.set_password(password)
+        if skip_avatar:
+            # Bulk CSV uploads must not call ui-avatars.com (up to 5s) per student.
+            user._skip_avatar_fetch = True
         user.save()
         return user
 
@@ -264,7 +267,12 @@ class User(BaseModel,AbstractBaseUser, PermissionsMixin):
                 self.save(update_fields=["name"])
         # Demo/system accounts should not do network calls (ui-avatars) or storage uploads during save.
         # This is critical for admin demo dataset reset/setup speed and for offline dev.
-        if not self.image and not getattr(self, "is_system_demo", False) and not getattr(self, "is_demo_account", False):
+        if (
+            not self.image
+            and not getattr(self, "is_system_demo", False)
+            and not getattr(self, "is_demo_account", False)
+            and not getattr(self, "_skip_avatar_fetch", False)
+        ):
             try:
                 self._grab_avatar()
             except Exception:

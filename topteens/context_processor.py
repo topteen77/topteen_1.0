@@ -515,6 +515,52 @@ def _match_chatbot_rule(path, base_path, include_subpages=False, request=None):
     return _query_params_match(base_path, request)
 
 
+_CHATBOT_RULES_CACHE_KEY = "ctx:chatbot_page_rules:v1"
+_CHATBOT_RULES_CACHE_TTL = 120
+_CHATBOT_RULES_LOCAL = {"value": None, "ts": 0.0}
+
+
+class _ChatbotRule:
+    __slots__ = ("bot_name", "page_url", "include_subpages", "is_visible", "position")
+
+    def __init__(self, row):
+        self.bot_name = row.get("bot_name")
+        self.page_url = row.get("page_url")
+        self.include_subpages = row.get("include_subpages")
+        self.is_visible = row.get("is_visible")
+        self.position = row.get("position")
+
+
+def _cached_chatbot_page_rules():
+    import time
+    from user_analytics.models import ChatbotPageRule
+
+    now = time.monotonic()
+    local = _CHATBOT_RULES_LOCAL
+    if local["value"] is not None and (now - local["ts"]) <= 15:
+        return local["value"]
+    cached = None
+    try:
+        cached = cache.get(_CHATBOT_RULES_CACHE_KEY)
+    except Exception:
+        cached = None
+    if cached is None:
+        rows = list(
+            ChatbotPageRule.objects.filter(object_status=choices.ObjectStatus.ACTIVE)
+            .order_by("-priority", "modified", "id")
+            .values("bot_name", "page_url", "include_subpages", "is_visible", "position")
+        )
+        cached = rows
+        try:
+            cache.set(_CHATBOT_RULES_CACHE_KEY, rows, _CHATBOT_RULES_CACHE_TTL)
+        except Exception:
+            pass
+    rules = [_ChatbotRule(row) for row in cached]
+    local["value"] = rules
+    local["ts"] = now
+    return rules
+
+
 def _apply_user_analytics_chatbot_rules(
     request,
     show_page_chat_widget,
@@ -534,14 +580,9 @@ def _apply_user_analytics_chatbot_rules(
     """
     matched_any_rule = False
     try:
-        from user_analytics.models import ChatbotPageRule
         path = request.path or '/'
         # Apply lower priority numbers last so they win; within same priority, newer modified wins.
-        rules = list(
-            ChatbotPageRule.objects.filter(object_status=choices.ObjectStatus.ACTIVE).order_by(
-                '-priority', 'modified', 'id'
-            )
-        )
+        rules = _cached_chatbot_page_rules()
 
         has_page_chat_rules = any(r.bot_name == 'chat_this_page' for r in rules)
         has_career_rules = any(r.bot_name == 'career_counsellor' for r in rules)

@@ -941,6 +941,12 @@ if ENABLE_CELERY and ENABLE_REDIS:
     CELERY_BROKER_URL = f"redis://{_redis_host}:{_redis_port}/0"
 else:
     CELERY_BROKER_URL = 'memory://localhost'
+# Keep .delay() from hanging a web worker when Redis/Celery is slow.
+CELERY_BROKER_CONNECTION_TIMEOUT = config('CELERY_BROKER_CONNECTION_TIMEOUT', default=2, cast=int)
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    'socket_connect_timeout': 2,
+    'socket_timeout': 2,
+}
 
 # Celery Beat: crontab hour/minute for scheduled tasks use this timezone (IST).
 CELERY_TIMEZONE = config('CELERY_TIMEZONE', default='Asia/Kolkata')
