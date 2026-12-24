@@ -2855,9 +2855,94 @@ class StudentTestHistoryView(TemplateView):
         pending_tests = sum(1 for data in test_data if data.get('is_started') and not data.get('is_completed'))
         not_started_tests = sum(1 for data in test_data if data.get('not_started'))
         
+        class10_rows = []
+        class10_report_url = ''
+        attempt_summary = ''
+        is_senior = False
+        try:
+            from app.models import Results, TestCompletion
+            from core.assessment_access import roster_combined_report_url
+            from institute.attempt_history import (
+                history_for_engine,
+                load_attempt_index,
+                session_summary,
+            )
+            from institute.models import StudentManagement
+            from institute.session_utils import current_session_code
+
+            sm = StudentManagement.objects.filter(student=student).select_related('class_and_section').first()
+            class_label = ''
+            if sm and sm.class_and_section_id and sm.class_and_section:
+                class_label = sm.class_and_section.class_and_section or ''
+            from core.psychometric_grade import _parse_class_number
+            class_number = _parse_class_number(class_label)
+            is_senior = class_number is not None and class_number >= 11
+            current = current_session_code()
+            index = load_attempt_index([student.id])
+            if is_senior:
+                senior_labels = {
+                    '1': 'Personality Assessment',
+                    '2': 'Motivation Assessment',
+                    '3': 'Career Interest Inventory',
+                    '4': 'Aptitude Assessment',
+                }
+                row_histories = []
+                for key, label in senior_labels.items():
+                    history = history_for_engine(index, student.id, key, current)
+                    row_histories.append({
+                        'label': label,
+                        'attempted': bool(history.get('attempt_number')),
+                        'history': history,
+                    })
+                attempt_summary = (session_summary(row_histories, current) or {}).get('text') or ''
+                if completed_tests and completed_tests == total_tests:
+                    class10_report_url = roster_combined_report_url(user_id=student.id, is_senior=True)
+            else:
+                labels = {
+                    'test1': 'Personality Assessment',
+                    'test2': 'Career Interest assessment',
+                    'test3': 'Comprehensive Aptitude assessment',
+                }
+                completion = TestCompletion.objects.filter(user=student).first()
+                results = {
+                    row.test_paper: row
+                    for row in Results.objects.filter(user=student, test_paper__in=list(labels))
+                }
+                row_histories = []
+                for key, label in labels.items():
+                    history = history_for_engine(index, student.id, key, current)
+                    done = bool(results.get(key)) or bool(
+                        completion and getattr(completion, '%s_complete' % key, False)
+                    )
+                    class10_rows.append({
+                        'label': label,
+                        'completed': done,
+                        'modified': getattr(results.get(key), 'modified', None),
+                        'attempt_note': history.get('attempt_note') or '',
+                        'report_url': ('/psychometric/web/%s_report/%s/' % (key, student.id)) if done else '',
+                    })
+                    row_histories.append({
+                        'label': label,
+                        'attempted': done or bool(history.get('attempt_number')),
+                        'history': history,
+                    })
+                attempt_summary = (session_summary(row_histories, current) or {}).get('text') or ''
+                if class10_rows:
+                    total_tests = len(class10_rows)
+                    completed_tests = sum(1 for row in class10_rows if row.get('completed'))
+                    pending_tests = 0
+                    not_started_tests = total_tests - completed_tests
+                if class10_rows and all(row['completed'] for row in class10_rows):
+                    class10_report_url = roster_combined_report_url(user_id=student.id, is_senior=False)
+        except Exception:
+            class10_rows = []
+
         context.update({
             'student': student,
             'test_data': test_data,
+            'class10_rows': class10_rows,
+            'class10_report_url': class10_report_url,
+            'attempt_summary': attempt_summary,
             'total_tests': total_tests,
             'completed_tests': completed_tests,
             'pending_tests': pending_tests,

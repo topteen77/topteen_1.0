@@ -2428,25 +2428,95 @@ class AdminDashboardView(TemplateView):
             for institute in institutes
         ]
 
-        all_inst_student = StudentManagement.objects.all().order_by('-id')
-        ptr_count1=[r1 for r1 in all_inst_student if r1.get_test_result()]
-
-        results_data = {}
-        for stu in all_inst_student:
-            student_result = self.get_student_test_sreams(stu.student)
-            if student_result:  # Only include results that were found
-                results_data[stu.student] = student_result
-        
-        # If you want to create a list of results instead of a dictionary
-        test_results = list(results_data.values())
-        streams = self.get_stream(test_results) if test_results else {}
-
-        
+        all_inst_student = StudentManagement.objects.select_related(
+            'student', 'institute', 'class_and_section'
+        ).order_by('-id')
+        student_query = (request.GET.get('student') or '').strip()
+        if student_query:
+            all_inst_student = all_inst_student.filter(
+                Q(student__name__icontains=student_query)
+                | Q(student__email__icontains=student_query)
+                | Q(student__mobile__icontains=student_query)
+            )
         pages=Paginator(institutes,4)
         pages1=Paginator(all_inst_student,10)
 
         page_number=request.GET.get('page')
         page_number1=request.GET.get('page')
+        student_page = pages1.get_page(page_number1)
+
+        results_data = {}
+        for stu in student_page.object_list:
+            student_result = self.get_student_test_sreams(stu.student)
+            if student_result:
+                results_data[stu.student] = student_result
+            completed = bool(stu.get_test_result())
+            stu.admin_test_completed = completed
+            stu.admin_report_url = ''
+            stu.admin_attempt_note = ''
+            class_label = ''
+            if stu.class_and_section_id and stu.class_and_section:
+                class_label = stu.class_and_section.class_and_section or ''
+            try:
+                from core.psychometric_grade import _parse_class_number
+                from core.assessment_access import roster_combined_report_url
+                class_number = _parse_class_number(class_label)
+                is_senior = class_number is not None and class_number >= 11
+                if completed and stu.student_id:
+                    stu.admin_report_url = roster_combined_report_url(
+                        user_id=stu.student_id, is_senior=is_senior
+                    )
+            except Exception:
+                pass
+            try:
+                from institute.attempt_history import attach_attempt_history
+                roster = {int(stu.student_id): {'rows': []}} if stu.student_id else {}
+                # Dated attempts, including previous-session completions.
+                from institute.attempt_history import load_attempt_index, history_for_engine, session_summary
+                from institute.session_utils import current_session_code
+                current = current_session_code()
+                index = load_attempt_index([stu.student_id] if stu.student_id else [])
+                labels = {
+                    'test1': 'Personality Assessment',
+                    'test2': 'Career Interest assessment',
+                    'test3': 'Comprehensive Aptitude assessment',
+                }
+                try:
+                    from core.psychometric_grade import _parse_class_number as _pcn
+                    if (_pcn(class_label) or 0) >= 11:
+                        labels = {
+                            '1': 'Personality Assessment',
+                            '2': 'Motivation Assessment',
+                            '3': 'Career Interest Inventory',
+                            '4': 'Aptitude Assessment',
+                        }
+                except Exception:
+                    pass
+                notes = []
+                row_histories = []
+                for key, label in labels.items():
+                    history = history_for_engine(index, stu.student_id, key, current)
+                    if history.get('attempt_note'):
+                        notes.append(history['attempt_note'])
+                    row_histories.append({
+                        'label': label,
+                        'attempted': bool(history.get('attempt_number')),
+                        'history': history,
+                    })
+                summary = session_summary(row_histories, current)
+                stu.admin_attempt_note = summary.get('text') or (notes[0] if notes else '')
+            except Exception:
+                pass
+
+        test_results = list(results_data.values())
+        streams = self.get_stream(test_results) if test_results else {}
+        try:
+            from app.models import TestCompletion
+            ptr_count1 = TestCompletion.objects.filter(
+                test1_complete=True, test2_complete=True, test3_complete=True
+            ).count()
+        except Exception:
+            ptr_count1 = 0
 
         ctx={}
         ctx["html_head"] = self.html_head()
@@ -2454,7 +2524,7 @@ class AdminDashboardView(TemplateView):
         
         ctx['results_data']=results_data
         ctx["institutes"]=pages.get_page(page_number)
-        ctx["students"]=pages1.get_page(page_number1)
+        ctx["students"]=student_page
 
         ctx['total_stus']= institute_data
         ctx["institute_users"] = User.objects.filter(user_type=choices.UserType.INSTITUTE)
@@ -4654,15 +4724,13 @@ class InstituteDashboardView(TemplateView):
             if student_management and student_management.class_and_section:
                 class_name = student_management.class_and_section.class_and_section
                 
-                # Extract class number
+                # Extract class number, including Roman labels such as X-B and XII.
                 class_number = None
                 try:
-                    import re
-                    numbers = re.findall(r'\d+', class_name)
-                    if numbers:
-                        class_number = int(numbers[0])
-                except (ValueError, IndexError):
-                    pass
+                    from core.psychometric_grade import _parse_class_number
+                    class_number = _parse_class_number(class_name)
+                except Exception:
+                    class_number = None
                 
                 # Determine system based on class
                 if class_number and class_number >= 11:
@@ -5046,15 +5114,13 @@ class InstituteDashboardView(TemplateView):
             if student_management and student_management.class_and_section:
                 class_name = student_management.class_and_section.class_and_section
                 
-                # Extract class number
+                # Extract class number, including Roman labels such as X-B and XII.
                 class_number = None
                 try:
-                    import re
-                    numbers = re.findall(r'\d+', class_name)
-                    if numbers:
-                        class_number = int(numbers[0])
-                except (ValueError, IndexError):
-                    pass
+                    from core.psychometric_grade import _parse_class_number
+                    class_number = _parse_class_number(class_name)
+                except Exception:
+                    class_number = None
                 
                 # Class 11–12: post-matric (demo institutes use it when sessions are seeded)
                 if class_number and class_number >= 11:

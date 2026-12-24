@@ -33,6 +33,25 @@ def rule_applies_to_user(applies_to: str, user_track: str) -> bool:
     return applies_to == user_track
 
 
+_ROMAN_CLASS_NUMBERS = {
+    'XII': 12,
+    'XI': 11,
+    'X': 10,
+    'IX': 9,
+    'VIII': 8,
+    'VII': 7,
+    'VI': 6,
+    'V': 5,
+    'IV': 4,
+    'III': 3,
+    'II': 2,
+    'I': 1,
+}
+_ROMAN_CLASS_RE = re.compile(
+    r'(?i)(?:^|[^A-Z])(XII|XI|IX|VIII|VII|VI|IV|V|III|II|X|I)(?:[^A-Z]|$)'
+)
+
+
 def _parse_class_number(value) -> Optional[int]:
     if value is None:
         return None
@@ -40,10 +59,27 @@ def _parse_class_number(value) -> Optional[int]:
     if not text:
         return None
     if text.isdigit():
-        return int(text)
+        number = int(text)
+        return number if 1 <= number <= 12 else None
+    lead = re.match(
+        r'(?i)^\s*(?:class\s*)?(?:(\d{1,2})|(XII|XI|IX|VIII|VII|VI|IV|V|III|II|X|I))\b',
+        text,
+    )
+    if lead:
+        if lead.group(1):
+            number = int(lead.group(1))
+            if 1 <= number <= 12:
+                return number
+        if lead.group(2):
+            return _ROMAN_CLASS_NUMBERS.get(lead.group(2).upper())
     match = re.search(r'(\d{1,2})', text)
     if match:
-        return int(match.group(1))
+        number = int(match.group(1))
+        if 1 <= number <= 12:
+            return number
+    roman = _ROMAN_CLASS_RE.search(text)
+    if roman:
+        return _ROMAN_CLASS_NUMBERS.get(roman.group(1).upper())
     return None
 
 
