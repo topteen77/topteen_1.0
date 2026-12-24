@@ -249,6 +249,9 @@ def track_page_view_sync(
                 user = User.objects.get(id=user_id)
             except User.DoesNotExist:
                 pass
+        if user and session_id:
+            link_analytics_session_to_user(session_id, user)
+            reconcile_recent_user_events(user, session_id)
         
         # Parse user agent
         ua_info = parse_user_agent_info(user_agent)
@@ -487,6 +490,9 @@ def track_page_view_async(
                 user = User.objects.get(id=user_id)
             except User.DoesNotExist:
                 pass
+        if user and session_id:
+            link_analytics_session_to_user(session_id, user)
+            reconcile_recent_user_events(user, session_id)
         
         # Parse user agent
         ua_info = parse_user_agent_info(user_agent)

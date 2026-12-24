@@ -4,10 +4,11 @@ This middleware captures page views, sessions, referrer information,
 and GA4 client IDs without blocking the request/response cycle.
 Falls back to synchronous execution if Celery is unavailable.
 """
+import sys
 import uuid
 import re
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from urllib.parse import urlparse
+from django.core.cache import cache
 from django.utils.deprecation import MiddlewareMixin
 from django.utils import timezone
 from user_analytics.tasks import (
@@ -22,8 +23,6 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Short timeout for Celery worker check to avoid blocking the request (prevents 502 when broker is slow)
-CELERY_INSPECT_TIMEOUT_SECONDS = 2
 DEDUP_WINDOW_SECONDS = 8
 DIRECT_LOGIN_PATH_PREFIXES = (
     '/student/login/',
@@ -188,10 +187,9 @@ class AnalyticsMiddleware(MiddlewareMixin):
     def _is_recent_duplicate_page_hit(self, request):
         """
         Prevent multiple rows on rapid refresh/reload for same session+path+device.
+        Uses cache so every HTML response does not query UserActivity.
         """
         try:
-            from datetime import timedelta
-            from user_analytics.models import UserActivity
             from user_analytics.utils import parse_user_agent_info
 
             a = request.analytics_data
@@ -200,21 +198,25 @@ class AnalyticsMiddleware(MiddlewareMixin):
                 return False
 
             norm_path = self._normalize_path(a.get('path') or '/')
-            device_type = parse_user_agent_info(a.get('user_agent') or '').get('device_type')
-            cutoff = timezone.now() - timedelta(seconds=DEDUP_WINDOW_SECONDS)
-
-            qs = UserActivity.objects.filter(
-                session_id=session_id,
-                created__gte=cutoff,
-                page_path__in=[norm_path, (a.get('path') or '/')],
-            )
-            if device_type:
-                qs = qs.filter(device_type=device_type)
-            if a.get('user_id'):
-                qs = qs.filter(user_id=a['user_id'])
-            return qs.exists()
+            device_type = parse_user_agent_info(a.get('user_agent') or '').get('device_type') or ''
+            user_id = a.get('user_id') or ''
+            cache_key = 'ua:dedup:%s:%s:%s:%s' % (session_id, norm_path, device_type, user_id)
+            if cache.get(cache_key):
+                return True
+            cache.set(cache_key, 1, DEDUP_WINDOW_SECONDS)
+            return False
         except Exception:
             return False
+
+    @staticmethod
+    def _allow_sync_tracking():
+        """Tests and eager Celery still record inline; production never blocks on DB writes."""
+        from django.conf import settings
+        if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False):
+            return True
+        if getattr(settings, 'ANALYTICS_SYNC_TRACKING', False):
+            return True
+        return 'test' in sys.argv
 
     def process_request(self, request):
         """Process request and extract analytics data"""
@@ -298,24 +300,75 @@ class AnalyticsMiddleware(MiddlewareMixin):
         }
         
         return None
-    
-    def _check_celery_workers_active(self):
-        """Check if Celery workers are active. Runs in thread to avoid blocking."""
+
+    def _track_sync(self, request, page_title):
+        session_id = request.analytics_data.get('session_id')
+        if request.user.is_authenticated and session_id:
+            link_analytics_session_to_user(session_id, request.user)
+            reconcile_recent_user_events(request.user, session_id)
+
+        enquiry_source_id = request.analytics_data.get('enquiry_source_id')
+        if enquiry_source_id:
+            logger.warning(
+                "Enquiry tracking: recording visit for source_id=%s path=%s (response %s)",
+                enquiry_source_id, request.analytics_data['path'], request.analytics_data.get('status'),
+            )
+        track_page_view_sync(
+            session_id=request.analytics_data['session_id'],
+            user_id=request.analytics_data['user_id'],
+            ga4_client_id=request.analytics_data.get('ga4_client_id'),
+            page_path=request.analytics_data['path'],
+            page_url=request.analytics_data.get('page_url'),
+            page_title=page_title,
+            referrer=request.analytics_data['referrer'],
+            user_agent=request.analytics_data['user_agent'],
+            ip_address=request.analytics_data['ip_address'],
+            utm_source=request.analytics_data['utm_source'],
+            utm_medium=request.analytics_data['utm_medium'],
+            utm_campaign=request.analytics_data['utm_campaign'],
+            utm_term=request.analytics_data['utm_term'],
+            utm_content=request.analytics_data['utm_content'],
+            enquiry_source_id=enquiry_source_id,
+        )
+
+        device_type = None
+        country = None
+        traffic_category = None
+        if request.analytics_data.get('user_agent'):
+            from user_analytics.utils import parse_user_agent_info
+            ua_info = parse_user_agent_info(request.analytics_data['user_agent'])
+            device_type = ua_info.get('device_type')
         try:
-            from celery import current_app
-            inspect = current_app.control.inspect()
-            active_workers = inspect.active()
-            return bool(active_workers)
+            from user_analytics.models import UserActivity
+            recent_activity = UserActivity.objects.filter(
+                session_id=request.analytics_data['session_id']
+            ).order_by('-created').first()
+            if recent_activity and recent_activity.country:
+                country = recent_activity.country
+            if recent_activity and recent_activity.traffic_source_category:
+                traffic_category = recent_activity.traffic_source_category
+            else:
+                from user_analytics.utils import get_referrer_source, get_traffic_source_category
+                src = request.analytics_data.get('utm_source') or get_referrer_source(request.analytics_data.get('referrer') or '')
+                traffic_category = get_traffic_source_category(request.analytics_data.get('utm_source') or src, request.analytics_data.get('referrer') or '')
         except Exception:
-            return False
+            traffic_category = None
+
+        update_user_journey_sync(
+            session_id=request.analytics_data['session_id'],
+            user_id=request.analytics_data['user_id'],
+            ga4_client_id=request.analytics_data.get('ga4_client_id'),
+            page_path=request.analytics_data['path'],
+            referrer=request.analytics_data['referrer'],
+            device_type=device_type,
+            country=country,
+            utm_source=request.analytics_data.get('utm_source'),
+            traffic_source_category=traffic_category,
+            enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
+        )
 
     def process_response(self, request, response):
-        """Process response and trigger async tracking with fallback to sync.
-        All tracking is wrapped in try/except so failures never cause 502 or break the response.
-        Celery worker check runs with a short timeout to avoid blocking when broker is slow.
-        """
-        # Track GET requests that either return 200, or had ?ref= (enquiry link) even on redirect (3xx)
-        # so that "link was hit" is counted when the server responds with redirect (e.g. login, trailing slash)
+        """Enqueue analytics without inspecting Celery or writing on the request path."""
         if not (hasattr(request, 'analytics_data') and request.method == 'GET'):
             return response
         status = response.status_code
@@ -328,209 +381,49 @@ class AnalyticsMiddleware(MiddlewareMixin):
             return response
 
         try:
-            session_id = request.analytics_data.get('session_id')
-            if request.user.is_authenticated and session_id:
-                link_analytics_session_to_user(session_id, request.user)
-                reconcile_recent_user_events(request.user, session_id)
-
             page_title = getattr(response, 'page_title', '')
+            request.analytics_data['status'] = status
 
-            # Check if Celery worker is running with a short timeout to avoid blocking (prevents 502)
-            use_sync = True
-            try:
-                with ThreadPoolExecutor(max_workers=1) as executor:
-                    future = executor.submit(self._check_celery_workers_active)
-                    use_sync = not future.result(timeout=CELERY_INSPECT_TIMEOUT_SECONDS)
-            except (FuturesTimeoutError, Exception):
-                use_sync = True
-                logger.debug("Celery check timed out or failed, using synchronous tracking")
+            if self._allow_sync_tracking():
+                self._track_sync(request, page_title)
+                return response
 
-            if use_sync:
-                # Use synchronous tracking (worker not running)
-                enquiry_source_id = request.analytics_data.get('enquiry_source_id')
-                if enquiry_source_id:
-                    logger.warning(
-                        "Enquiry tracking: recording visit for source_id=%s path=%s (response %s)",
-                        enquiry_source_id, request.analytics_data['path'], response.status_code,
-                    )
-                track_page_view_sync(
-                    session_id=request.analytics_data['session_id'],
-                    user_id=request.analytics_data['user_id'],
-                    ga4_client_id=request.analytics_data.get('ga4_client_id'),
-                    page_path=request.analytics_data['path'],
-                    page_url=request.analytics_data.get('page_url'),
-                    page_title=page_title,
-                    referrer=request.analytics_data['referrer'],
-                    user_agent=request.analytics_data['user_agent'],
-                    ip_address=request.analytics_data['ip_address'],
-                    utm_source=request.analytics_data['utm_source'],
-                    utm_medium=request.analytics_data['utm_medium'],
-                    utm_campaign=request.analytics_data['utm_campaign'],
-                    utm_term=request.analytics_data['utm_term'],
-                    utm_content=request.analytics_data['utm_content'],
-                    enquiry_source_id=enquiry_source_id,
-                )
-                
-                # Get device and country from user agent
-                device_type = None
-                country = None
-                if request.analytics_data.get('user_agent'):
-                    from user_analytics.utils import parse_user_agent_info
-                    ua_info = parse_user_agent_info(request.analytics_data['user_agent'])
-                    device_type = ua_info.get('device_type')
-                
-                # Get country from UserActivity (just saved by track_page_view_sync or previous page views)
-                try:
-                    from user_analytics.models import UserActivity
-                    recent_activity = UserActivity.objects.filter(
-                        session_id=request.analytics_data['session_id']
-                    ).order_by('-created').first()
-                    if recent_activity and recent_activity.country:
-                        country = recent_activity.country
-                    if recent_activity and recent_activity.traffic_source_category:
-                        traffic_category = recent_activity.traffic_source_category
-                    else:
-                        from user_analytics.utils import get_referrer_source, get_traffic_source_category
-                        src = request.analytics_data.get('utm_source') or get_referrer_source(request.analytics_data.get('referrer') or '')
-                        traffic_category = get_traffic_source_category(request.analytics_data.get('utm_source') or src, request.analytics_data.get('referrer') or '')
-                except Exception:
-                    traffic_category = None
-                
-                update_user_journey_sync(
-                    session_id=request.analytics_data['session_id'],
-                    user_id=request.analytics_data['user_id'],
-                    ga4_client_id=request.analytics_data.get('ga4_client_id'),
-                    page_path=request.analytics_data['path'],
-                    referrer=request.analytics_data['referrer'],
-                    device_type=device_type,
-                    country=country,
-                    utm_source=request.analytics_data.get('utm_source'),
-                    traffic_source_category=traffic_category,
-                    enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
-                )
-            else:
-                # Try async tracking first, fall back to sync if it fails
-                try:
-                    # Trigger async task for page view tracking
-                    track_page_view_async.delay(
-                        session_id=request.analytics_data['session_id'],
-                        user_id=request.analytics_data['user_id'],
-                        ga4_client_id=request.analytics_data.get('ga4_client_id'),
-                        page_path=request.analytics_data['path'],
-                        page_url=request.analytics_data.get('page_url'),
-                        page_title=page_title,
-                        referrer=request.analytics_data['referrer'],
-                        user_agent=request.analytics_data['user_agent'],
-                        ip_address=request.analytics_data['ip_address'],
-                        utm_source=request.analytics_data['utm_source'],
-                        utm_medium=request.analytics_data['utm_medium'],
-                        utm_campaign=request.analytics_data['utm_campaign'],
-                        utm_term=request.analytics_data['utm_term'],
-                        utm_content=request.analytics_data['utm_content'],
-                        enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
-                    )
-                    
-                    # Get device and country from user agent / latest activity
-                    device_type = None
-                    country = None
-                    traffic_category = None
-                    if request.analytics_data.get('user_agent'):
-                        from user_analytics.utils import parse_user_agent_info
-                        ua_info = parse_user_agent_info(request.analytics_data['user_agent'])
-                        device_type = ua_info.get('device_type')
-                    try:
-                        from user_analytics.models import UserActivity
-                        from user_analytics.utils import get_referrer_source, get_traffic_source_category
-                        recent_activity = UserActivity.objects.filter(
-                            session_id=request.analytics_data['session_id']
-                        ).order_by('-created').first()
-                        if recent_activity:
-                            if recent_activity.country:
-                                country = recent_activity.country
-                            if recent_activity.traffic_source_category:
-                                traffic_category = recent_activity.traffic_source_category
-                        if traffic_category is None:
-                            src = request.analytics_data.get('utm_source') or get_referrer_source(request.analytics_data.get('referrer') or '')
-                            traffic_category = get_traffic_source_category(request.analytics_data.get('utm_source') or src, request.analytics_data.get('referrer') or '')
-                    except Exception:
-                        pass
-                    
-                    # Update user journey asynchronously
-                    update_user_journey_async.delay(
-                        session_id=request.analytics_data['session_id'],
-                        user_id=request.analytics_data['user_id'],
-                        ga4_client_id=request.analytics_data.get('ga4_client_id'),
-                        page_path=request.analytics_data['path'],
-                        referrer=request.analytics_data['referrer'],
-                        device_type=device_type,
-                        country=country,
-                        utm_source=request.analytics_data.get('utm_source'),
-                        traffic_source_category=traffic_category,
-                        enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
-                    )
-                except Exception as e:
-                    # Celery is unavailable, fall back to synchronous execution
-                    logger.warning(f"Celery unavailable, using synchronous tracking: {e}")
-                    
-                    # Track page view synchronously
-                    track_page_view_sync(
-                        session_id=request.analytics_data['session_id'],
-                        user_id=request.analytics_data['user_id'],
-                        ga4_client_id=request.analytics_data.get('ga4_client_id'),
-                        page_path=request.analytics_data['path'],
-                        page_url=request.analytics_data.get('page_url'),
-                        page_title=page_title,
-                        referrer=request.analytics_data['referrer'],
-                        user_agent=request.analytics_data['user_agent'],
-                        ip_address=request.analytics_data['ip_address'],
-                        utm_source=request.analytics_data['utm_source'],
-                        utm_medium=request.analytics_data['utm_medium'],
-                        utm_campaign=request.analytics_data['utm_campaign'],
-                        utm_term=request.analytics_data['utm_term'],
-                        utm_content=request.analytics_data['utm_content'],
-                        enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
-                    )
-                    
-                    # Get device and country from user agent / latest activity
-                    device_type = None
-                    country = None
-                    traffic_category = None
-                    if request.analytics_data.get('user_agent'):
-                        from user_analytics.utils import parse_user_agent_info
-                        ua_info = parse_user_agent_info(request.analytics_data['user_agent'])
-                        device_type = ua_info.get('device_type')
-                    try:
-                        from user_analytics.models import UserActivity
-                        from user_analytics.utils import get_referrer_source, get_traffic_source_category
-                        recent_activity = UserActivity.objects.filter(
-                            session_id=request.analytics_data['session_id']
-                        ).order_by('-created').first()
-                        if recent_activity:
-                            if recent_activity.country:
-                                country = recent_activity.country
-                            if recent_activity.traffic_source_category:
-                                traffic_category = recent_activity.traffic_source_category
-                        if traffic_category is None:
-                            src = request.analytics_data.get('utm_source') or get_referrer_source(request.analytics_data.get('referrer') or '')
-                            traffic_category = get_traffic_source_category(request.analytics_data.get('utm_source') or src, request.analytics_data.get('referrer') or '')
-                    except Exception:
-                        pass
-                    
-                    # Update user journey synchronously
-                    update_user_journey_sync(
-                        session_id=request.analytics_data['session_id'],
-                        user_id=request.analytics_data['user_id'],
-                        ga4_client_id=request.analytics_data.get('ga4_client_id'),
-                        page_path=request.analytics_data['path'],
-                        referrer=request.analytics_data['referrer'],
-                        device_type=device_type,
-                        country=country,
-                        utm_source=request.analytics_data.get('utm_source'),
-                        traffic_source_category=traffic_category,
-                        enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
-                    )
+            device_type = None
+            if request.analytics_data.get('user_agent'):
+                from user_analytics.utils import parse_user_agent_info
+                ua_info = parse_user_agent_info(request.analytics_data['user_agent'])
+                device_type = ua_info.get('device_type')
+
+            track_page_view_async.delay(
+                session_id=request.analytics_data['session_id'],
+                user_id=request.analytics_data['user_id'],
+                ga4_client_id=request.analytics_data.get('ga4_client_id'),
+                page_path=request.analytics_data['path'],
+                page_url=request.analytics_data.get('page_url'),
+                page_title=page_title,
+                referrer=request.analytics_data['referrer'],
+                user_agent=request.analytics_data['user_agent'],
+                ip_address=request.analytics_data['ip_address'],
+                utm_source=request.analytics_data['utm_source'],
+                utm_medium=request.analytics_data['utm_medium'],
+                utm_campaign=request.analytics_data['utm_campaign'],
+                utm_term=request.analytics_data['utm_term'],
+                utm_content=request.analytics_data['utm_content'],
+                enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
+            )
+            update_user_journey_async.delay(
+                session_id=request.analytics_data['session_id'],
+                user_id=request.analytics_data['user_id'],
+                ga4_client_id=request.analytics_data.get('ga4_client_id'),
+                page_path=request.analytics_data['path'],
+                referrer=request.analytics_data['referrer'],
+                device_type=device_type,
+                country=None,
+                utm_source=request.analytics_data.get('utm_source'),
+                traffic_source_category=None,
+                enquiry_source_id=request.analytics_data.get('enquiry_source_id'),
+            )
         except Exception as e:
-            # Never let analytics break the response (prevents 502 when tracking fails or blocks)
             logger.warning("Analytics tracking failed, response unchanged: %s", e, exc_info=True)
         return response
     

@@ -1,9 +1,35 @@
+import logging
+
 from topteens.celery import app
 from communication.com_service import ComService
 from io import BytesIO
 from django.template.loader import get_template
 from .models import User
 # from xhtml2pdf import pisa
+
+logger = logging.getLogger(__name__)
+
+
+@app.task()
+def grab_user_avatar(user_id):
+    """Fetch the generated avatar after bulk student create so the upload request stays fast."""
+    user = User.objects.filter(id=user_id).first()
+    if not user or user.image:
+        return
+    try:
+        user._grab_avatar()
+    except Exception:
+        logger.exception("grab_user_avatar failed for user_id=%s", user_id)
+
+
+def enqueue_user_avatar(user):
+    """Best-effort avatar fetch; never block the caller if Celery/Redis is down."""
+    if not user or getattr(user, "id", None) is None or getattr(user, "image", None):
+        return
+    try:
+        grab_user_avatar.delay(user.id)
+    except Exception:
+        logger.warning("Could not enqueue avatar fetch for user_id=%s", getattr(user, "id", None))
 
 @app.task()
 def send_otp_mail(username,otp_type):
