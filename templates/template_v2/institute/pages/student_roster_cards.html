@@ -274,11 +274,26 @@
           <div class="ttv2-student-bars ttv2-student-assessment-list">
             {% if _roster is not none and _roster.rows is defined and (_roster.rows|length) > 0 %}
               {% for _row in _roster.rows %}
-              <div class="ttv2-student-barrow">
+              <div class="ttv2-student-barrow{% if _row.attempted and _row.report_url %} ttv2-student-attempt-box{% endif %}"
+                   {% if _row.attempted and _row.report_url %}
+                   role="button"
+                   tabindex="0"
+                   data-ttv2-attempt-box
+                   data-ttv2-attempt-count="{{ _row.attempt_count or 1 }}"
+                   data-ttv2-student-id="{{ u.id if u else '' }}"
+                   data-ttv2-report-url="{{ _row.report_url }}"
+                   data-ttv2-report-title="{{ (_row.label ~ ' — ' ~ (u.name if (u and u.name) else 'Student')) if _row.label else (u.name if (u and u.name) else 'Student report') }}"
+                   {% endif %}>
                 <div class="ttv2-student-barlabel">
                   {{ _row.label }}
-                  {% if _row.attempted and _row.attempt_note %}
-                  <div class="ttv2-student-attempt-note">{{ _row.attempt_note }}</div>
+                  {% if _row.attempted and (_row.recent_session or (_row.attempt_count or 0) > 1) %}
+                  <div class="ttv2-student-attempt-meta">
+                    {% if _row.recent_session %}Session {{ _row.recent_session }}{% endif %}
+                    {% if (_row.attempt_count or 0) > 1 %}{% if _row.recent_session %} · {% endif %}{{ _row.attempt_count }} attempts{% endif %}
+                  </div>
+                  {% endif %}
+                  {% if _row.attempted and _row.report_url and (_row.attempt_count or 0) > 1 %}
+                  <script type="application/json" class="ttv2-attempt-data">{{ (_row.attempt_rows or [])|tojson_for_script }}</script>
                   {% endif %}
                 </div>
                 <div style="display:flex;justify-content:flex-end;">
@@ -325,14 +340,6 @@
             {% endfor %}
             {% endif %}
           </div>
-          {% if _roster is not none and _roster.attempt_summary and _roster.attempt_summary.lines %}
-          <div class="ttv2-student-attempt-summary">
-            {% for _line in _roster.attempt_summary.lines %}
-            <div>{{ _line }}</div>
-            {% endfor %}
-          </div>
-          {% endif %}
-
           <div class="ttv2-student-actions st-mob-btn">
             <div class="ttv2-student-actions-primary">
               {% if report_url %}
