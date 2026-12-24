@@ -85,6 +85,15 @@ def _finalize(bucket: dict, current_session: str) -> dict:
         'sessions': sorted({row.get('session_code') for row in attempts if row.get('session_code')}),
     }
     history['attempt_note'] = _note_for(history, current_session)
+    history['attempts'] = [
+        {
+            'attempt_number': int(row.get('attempt_number') or 1),
+            'completed_at': _fmt(row.get('completed_at') or row.get('started_at')),
+            'session_code': row.get('session_code') or '',
+            'completed': bool(row.get('is_completed')),
+        }
+        for row in attempts
+    ]
     return history
 
 
@@ -273,9 +282,15 @@ def attach_attempt_history(roster_map: dict, current_session: Optional[str] = No
                     'reattempted_at': '',
                     'session_code': '',
                     'attempt_note': 'Attempt date not recorded · Not reattempted',
+                    'attempts': [],
                 }
             row['attempt_history'] = history
             row['attempt_note'] = history.get('attempt_note') or ''
+            attempt_rows = list(history.get('attempts') or [])
+            row['attempt_rows'] = attempt_rows
+            row['attempt_count'] = len(attempt_rows) or (1 if row.get('attempted') else 0)
+            row['recent_completed'] = history.get('attempted_at') or ''
+            row['recent_session'] = history.get('session_code') or ''
             row_histories.append({
                 'label': row.get('label') or '',
                 'attempted': bool(row.get('attempted')),

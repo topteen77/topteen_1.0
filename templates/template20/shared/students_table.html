@@ -456,13 +456,6 @@
                   {% else %}
                     <span class="ttv2-student-report-unavailable">No report yet</span>
                   {% endif %}
-                  {% if _roster.attempt_summary and _roster.attempt_summary.lines %}
-                    <div class="ttv2-student-attempt-summary">
-                      {% for _line in _roster.attempt_summary.lines %}
-                      <div>{{ _line }}</div>
-                      {% endfor %}
-                    </div>
-                  {% endif %}
                 {% elif result %}
                   {% if result.test_status == "completed" %}
                     <span class="badge bg-success" title="{{ result.tooltip }}">Complete</span>

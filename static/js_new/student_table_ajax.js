@@ -1829,11 +1829,119 @@ function ttv2InitStudentTableAfterBodyInject() {
     }, true);
   }
 
+  function ttv2OpenRosterReport(url, title, studentId) {
+    if (!url) return;
+    try {
+      if (typeof window.ttv2OpenStudentReportModal === 'function') {
+        window.ttv2OpenStudentReportModal(url, title || 'Student report', studentId || undefined);
+      } else {
+        window.open(url, '_blank', 'noopener');
+      }
+    } catch (err) {
+      window.open(url, '_blank', 'noopener');
+    }
+  }
+
+  function ttv2AttemptModal() {
+    var modal = document.getElementById('ttv2AttemptHistoryModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'ttv2AttemptHistoryModal';
+    modal.className = 'ttv2-attempt-modal';
+    modal.innerHTML = '<div class="ttv2-attempt-dialog" role="dialog" aria-modal="true">'
+      + '<header><h2 id="ttv2AttemptHistoryTitle">Attempts</h2>'
+      + '<button type="button" class="btn btn-sm btn-light" data-ttv2-attempt-close>Close</button></header>'
+      + '<div class="table-responsive"><table><thead><tr>'
+      + '<th>Attempt</th><th>Completed</th><th>Session</th><th>Result</th>'
+      + '</tr></thead><tbody id="ttv2AttemptHistoryBody"></tbody></table></div></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal || (ev.target.closest && ev.target.closest('[data-ttv2-attempt-close]'))) {
+        modal.classList.remove('is-open');
+        return;
+      }
+      var row = ev.target.closest ? ev.target.closest('[data-ttv2-attempt-result]') : null;
+      if (!row) return;
+      modal.classList.remove('is-open');
+      ttv2OpenRosterReport(
+        row.getAttribute('data-ttv2-report-url') || '',
+        row.getAttribute('data-ttv2-report-title') || 'Student report',
+        row.getAttribute('data-ttv2-student-id') || ''
+      );
+    });
+    modal.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      var row = ev.target.closest ? ev.target.closest('[data-ttv2-attempt-result]') : null;
+      if (!row) return;
+      ev.preventDefault();
+      row.click();
+    });
+    return modal;
+  }
+
+  function ttv2ShowAttemptTable(box) {
+    var modal = ttv2AttemptModal();
+    var title = box.getAttribute('data-ttv2-report-title') || 'Attempts';
+    var titleEl = document.getElementById('ttv2AttemptHistoryTitle');
+    var body = document.getElementById('ttv2AttemptHistoryBody');
+    var raw = '';
+    var dataEl = box.querySelector('.ttv2-attempt-data');
+    if (dataEl) raw = dataEl.textContent || '';
+    var attempts = [];
+    try { attempts = raw ? JSON.parse(raw) : []; } catch (err) { attempts = []; }
+    if (titleEl) titleEl.textContent = title;
+    if (body) {
+      body.innerHTML = '';
+      attempts.forEach(function (item) {
+        var tr = document.createElement('tr');
+        tr.setAttribute('data-ttv2-attempt-result', '1');
+        tr.setAttribute('role', 'button');
+        tr.setAttribute('tabindex', '0');
+        tr.setAttribute('data-ttv2-report-url', box.getAttribute('data-ttv2-report-url') || '');
+        tr.setAttribute('data-ttv2-report-title', title);
+        tr.setAttribute('data-ttv2-student-id', box.getAttribute('data-ttv2-student-id') || '');
+        tr.setAttribute('title', 'Open this test result');
+        [
+          item.attempt_number ? ('Attempt ' + item.attempt_number) : '—',
+          item.completed_at || '—',
+          item.session_code ? ('Session ' + item.session_code) : '—',
+          'Open result'
+        ].forEach(function (text) {
+          var td = document.createElement('td');
+          td.textContent = text;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    }
+    modal.classList.add('is-open');
+  }
+
+  function ttv2HandleAttemptBox(box) {
+    var count = parseInt(box.getAttribute('data-ttv2-attempt-count') || '1', 10) || 1;
+    if (count > 1) {
+      ttv2ShowAttemptTable(box);
+      return;
+    }
+    ttv2OpenRosterReport(
+      box.getAttribute('data-ttv2-report-url') || '',
+      box.getAttribute('data-ttv2-report-title') || 'Student report',
+      box.getAttribute('data-ttv2-student-id') || ''
+    );
+  }
+
   // Card click → open popup (student dashboard/report) if URL available.
   const wrapper = document.getElementById('students-table-wrapper');
   if (wrapper && !wrapper.dataset.ttv2CardPopupBound) {
     wrapper.dataset.ttv2CardPopupBound = '1';
     wrapper.addEventListener('click', function (e) {
+      const attemptBox = e.target && e.target.closest ? e.target.closest('[data-ttv2-attempt-box]') : null;
+      if (attemptBox && !(e.target.closest && e.target.closest('[data-ttv2-open-report]'))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        ttv2HandleAttemptBox(attemptBox);
+        return;
+      }
       const reportBtn = e.target && e.target.closest ? e.target.closest('[data-ttv2-open-report]') : null;
       if (!reportBtn) return;
       const url = (reportBtn.getAttribute('data-ttv2-report-url') || '').trim();
@@ -1885,6 +1993,13 @@ function ttv2InitStudentTableAfterBodyInject() {
     });
     wrapper.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      const attemptBox = e.target && e.target.closest ? e.target.closest('[data-ttv2-attempt-box]') : null;
+      if (attemptBox && e.target === attemptBox) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        ttv2HandleAttemptBox(attemptBox);
+        return;
+      }
       const card = e.target && e.target.closest ? e.target.closest('.ttv2-student-card[data-ttv2-report-url]') : null;
       if (!card) return;
       const url = (card.getAttribute('data-ttv2-report-url') || '').trim();
