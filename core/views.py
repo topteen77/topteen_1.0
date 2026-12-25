@@ -294,6 +294,39 @@ class Home(TemplateView):
             'home_video_yt_id': home_video_yt_id,
         }
 
+    def _counselor_course_promo(self):
+        """Homepage course + free toolkit promo strip pricing."""
+        promo = {
+            "charge_fmt": "9,999",
+            "mrp_fmt": "19,998",
+            "discount_percent": 50,
+            "has_discount": True,
+        }
+        try:
+            from counselor.models import CounselorCourse
+
+            course = CounselorCourse.objects.order_by("id").first()
+            if not course:
+                return promo
+            charge = int(course.get_charge_amount_rupees())
+            actual = int(getattr(course, "actual_price", 0) or charge)
+            pct = int(getattr(course, "discount_percent", 0) or 0)
+            # Screen design shows course + toolkit as a combined MRP cue when needed.
+            mrp = actual if actual > charge else max(charge * 2, charge)
+            if pct <= 0 and mrp > charge:
+                pct = int(round((1 - (charge / float(mrp))) * 100))
+            promo.update(
+                {
+                    "charge_fmt": "{:,}".format(charge),
+                    "mrp_fmt": "{:,}".format(mrp),
+                    "discount_percent": pct,
+                    "has_discount": bool(pct > 0 and mrp > charge),
+                }
+            )
+        except Exception:
+            pass
+        return promo
+
     def get_context(self, request, *args, **kwargs):
         # Only load data used by template20/home_new.html (+ html_head for base).
         ctx = {
@@ -303,6 +336,7 @@ class Home(TemplateView):
             .order_by('-modified')[:3],
             'reviewers': Review.get_published_objects()[:6],
             'career_track_cards': self._career_track_cards(),
+            'counselor_course_promo': self._counselor_course_promo(),
         }
         ctx.update(self._skilllab_featured_courses())
         ctx.update(self._home_video_context())

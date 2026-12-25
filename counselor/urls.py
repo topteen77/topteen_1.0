@@ -6,6 +6,7 @@ app_name="counselor"
 
 urlpatterns = [
     path("counselor_dashboard/<int:coun_id>/",views.CounselorDashboard,name="CounselorDashboardView"),
+    path("toolkit/buy/", toolkit_views.toolkit_buy_start, name="toolkit_buy"),
     path("toolkit/<int:coun_id>/", toolkit_views.counselor_toolkit, name="toolkit"),
     path("toolkit/file/<int:resource_id>/", toolkit_views.counselor_toolkit_file, name="toolkit_file"),
     path("toolkit/payment/update/", toolkit_views.update_counselor_toolkit_payment, name="update_toolkit_payment"),

@@ -2076,51 +2076,48 @@ def CounselorCoursepayment(request):
         else:
             counselor_course_video_embed_url = counselor_course_video_url
 
-    # Toolkit offer strip (complimentary with course + standalone limited-time buy)
+    # Toolkit pricing for all visitors: if a limited-time coupon is active in the
+    # current offer window, show offer price + strike MRP; otherwise MRP only.
     toolkit_offer = {}
-    toolkit_mrp_fmt = "2,000"
-    toolkit_price_fmt = "1,000"
-    toolkit_savings_fmt = "1,000"
-    toolkit_offer_phase = "limited"
-    toolkit_offer_headline = "Limited-time offer"
-    toolkit_is_discounted = True
-    toolkit_buy_url = ""
+    toolkit_mrp_fmt = ""
+    toolkit_price_fmt = ""
+    toolkit_savings_fmt = ""
+    toolkit_offer_price_fmt = ""
+    toolkit_offer_phase = ""
+    toolkit_offer_headline = ""
+    toolkit_is_discounted = False
+    toolkit_has_limited_coupon = False
+    toolkit_buy_url = reverse("counselor:toolkit_buy")
     try:
         from counselor.toolkit_offers import resolve_checkout
-        from counselor.models import CounselorToolkitSettings, Counselor as _CounselorModel
+        from counselor.models import CounselorToolkitSettings
 
         toolkit_offer = resolve_checkout(
             CounselorToolkitSettings.load(),
-            auto_apply=True,
+            auto_apply=False,
         ) or {}
-        toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or toolkit_mrp_fmt
-        toolkit_price_fmt = (
-            toolkit_offer.get("charge_fmt")
-            or toolkit_offer.get("offer_price_fmt")
-            or toolkit_price_fmt
+        toolkit_mrp_fmt = toolkit_offer.get("mrp_fmt") or ""
+        toolkit_offer_price_fmt = toolkit_offer.get("offer_price_fmt") or ""
+        toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or ""
+        toolkit_offer_phase = toolkit_offer.get("phase") or ""
+        toolkit_offer_headline = toolkit_offer.get("headline") or ""
+        _mrp = int(toolkit_offer.get("mrp") or 0)
+        _offer = int(toolkit_offer.get("offer_price") or _mrp or 0)
+        _active_coupon = (toolkit_offer.get("active_coupon") or "").strip()
+        toolkit_has_limited_coupon = bool(
+            _active_coupon and _mrp and _offer and _offer < _mrp
         )
-        toolkit_savings_fmt = toolkit_offer.get("savings_fmt") or toolkit_savings_fmt
-        toolkit_offer_phase = toolkit_offer.get("phase") or toolkit_offer_phase
-        toolkit_offer_headline = toolkit_offer.get("headline") or toolkit_offer_headline
-        toolkit_is_discounted = bool(toolkit_offer.get("is_discounted"))
-        if request.user.is_authenticated:
-            _tk_coun = (
-                _CounselorModel.objects.filter(coun_user=request.user)
-                .order_by("id")
-                .first()
-            )
-            if _tk_coun:
-                toolkit_buy_url = reverse("counselor:toolkit", args=[_tk_coun.id])
-        if not toolkit_buy_url:
-            from urllib.parse import quote
-
-            toolkit_buy_url = (
-                reverse("users:login")
-                + "?next="
-                + quote(reverse("counselor:CounselorCoursepayment") + "#complimentary-toolkit-offer")
-            )
+        if toolkit_has_limited_coupon:
+            # Apply limited coupon for display to every visitor.
+            toolkit_price_fmt = toolkit_offer_price_fmt or "{:,}".format(_offer)
+            toolkit_is_discounted = True
+            toolkit_savings_fmt = "{:,}".format(max(0, _mrp - _offer))
+        else:
+            toolkit_price_fmt = toolkit_mrp_fmt
+            toolkit_is_discounted = False
     except Exception:
         toolkit_offer = {}
+        toolkit_has_limited_coupon = False
 
     curriculum_url = reverse("counselor:counselor_course_detail")
 
@@ -2221,10 +2218,12 @@ def CounselorCoursepayment(request):
         'toolkit_offer': toolkit_offer,
         'toolkit_mrp_fmt': toolkit_mrp_fmt,
         'toolkit_price_fmt': toolkit_price_fmt,
+        'toolkit_offer_price_fmt': toolkit_offer_price_fmt,
         'toolkit_savings_fmt': toolkit_savings_fmt,
         'toolkit_offer_phase': toolkit_offer_phase,
         'toolkit_offer_headline': toolkit_offer_headline,
         'toolkit_is_discounted': toolkit_is_discounted,
+        'toolkit_has_limited_coupon': toolkit_has_limited_coupon,
         'toolkit_buy_url': toolkit_buy_url,
         'toolkit_index': toolkit_index,
         'curriculum_url': curriculum_url,
