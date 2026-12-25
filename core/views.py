@@ -21,7 +21,7 @@ from blog.models import Blog
 from careers.models import Career, CareerTags,Videos,CareerCluster
 from core import choices
 from django.views.generic import TemplateView
-from core.models import CommonFAQ, Country, Review, Contact, Lead, Ebook, FourPillarsAssessmentResult, FourPillarsAssessment, MIAssessmentResult, EQAssessmentResult, CareerBattleFight, GeneratedPage
+from core.models import CommonFAQ, Country, Review, Contact, Lead, Ebook, FourPillarsAssessmentResult, FourPillarsAssessment, MIAssessmentResult, EQAssessmentResult, CareerBattleFight, GeneratedPage, NewsletterEdition
 from courses.models import Course
 from colleges.models import College
 from django.conf import settings
@@ -438,11 +438,33 @@ def contact_us(request):
     return render(request, template_name, ctx)
 
 
+def _newsletter_listing_editions():
+    from django.db.utils import OperationalError, ProgrammingError
+    from core.newsletter import edition_cover_url, fallback_listing_editions
+
+    try:
+        rows = list(NewsletterEdition.objects.filter(is_active=True))
+    except (OperationalError, ProgrammingError):
+        return fallback_listing_editions()
+    editions = []
+    for row in rows:
+        editions.append({
+            "slug": row.slug,
+            "edition_number": row.edition_number,
+            "title": row.title,
+            "published_label": row.published_label,
+            "cover_url": edition_cover_url(row),
+            "url": row.get_absolute_url(),
+        })
+    return editions
+
+
 def newsletter(request):
     from django.middleware.csrf import get_token
     ctx = {
         "breadcrumb": get_breadcrumb([{"text": "Newsletter", "url": reverse("core:newsletter")}]),
         "csrf_token": get_token(request),
+        "editions": _newsletter_listing_editions(),
         "html_head": build_html_head(
             title="The Career Compass Newsletter",
             description="A fortnightly newsletter for students, parents, educators and counsellors. Browse the latest Career Compass editions.",
@@ -451,11 +473,49 @@ def newsletter(request):
     return render(request, "template20/newsletter.html", ctx)
 
 
-def newsletter_edition(request, edition):
+def _newsletter_edition_response(request, edition, allow_inactive=False):
+    from django.db.utils import OperationalError, ProgrammingError
     from django.http import Http404
-    if edition != "edition-01":
+    from django.template import TemplateDoesNotExist
+    from django.template.loader import get_template
+    from core.newsletter import prepare_newsletter_html
+
+    edition_obj = None
+    try:
+        edition_obj = NewsletterEdition.objects.filter(slug=edition).first()
+    except (OperationalError, ProgrammingError):
+        edition_obj = None
+
+    if edition_obj is not None:
+        if not edition_obj.is_active and not allow_inactive:
+            raise Http404("Newsletter edition not found")
+        html = edition_obj.html_content or ""
+        if html.strip():
+            return HttpResponse(
+                prepare_newsletter_html(html),
+                content_type="text/html; charset=utf-8",
+            )
+
+    template_name = "template20/newsletter/{0}.html".format(edition)
+    try:
+        get_template(template_name)
+    except TemplateDoesNotExist:
         raise Http404("Newsletter edition not found")
-    return render(request, "template20/newsletter/edition-01.html")
+    return render(request, template_name)
+
+
+def newsletter_edition(request, edition):
+    return _newsletter_edition_response(request, edition, allow_inactive=False)
+
+
+def newsletter_edition_preview(request, edition):
+    from django.contrib.admin.views.decorators import staff_member_required
+
+    @staff_member_required
+    def _preview(req, slug):
+        return _newsletter_edition_response(req, slug, allow_inactive=True)
+
+    return _preview(request, edition)
 
 
 def generated_page_view(request, slug):

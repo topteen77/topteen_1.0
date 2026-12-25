@@ -16,6 +16,7 @@ urlpatterns = [
     path("privacy-policy/",views.privacy_policy,name="privacypolicy"),
     path("contact-us/",views.contact_us,name="contactus"),
     path("newsletter/", views.newsletter, name="newsletter"),
+    path("newsletter/<slug:edition>/preview/", views.newsletter_edition_preview, name="newsletter_edition_preview"),
     path("newsletter/<slug:edition>/", views.newsletter_edition, name="newsletter_edition"),
     path("upload/",views.upload,name="upload"),
     path("about-us/",views.AboutUsView.as_view(),name="aboutus"),

@@ -1354,6 +1354,87 @@ class ScannedURL(models.Model):
         return self.url_path
 
 
+class NewsletterEdition(models.Model):
+    """Admin-managed Career Compass newsletter edition."""
+    edition_number = models.PositiveIntegerField(
+        help_text="Edition number shown on the listing, e.g. 1 for Edition 01.",
+    )
+    slug = models.SlugField(
+        max_length=80,
+        unique=True,
+        db_index=True,
+        help_text="URL slug, e.g. edition-01 → /newsletter/edition-01/",
+    )
+    title = models.CharField(
+        max_length=255,
+        help_text="Title shown on the newsletter listing card.",
+    )
+    published_label = models.CharField(
+        max_length=64,
+        blank=True,
+        help_text="Date label on the listing card, e.g. December 2026.",
+    )
+    cover_image = models.ImageField(
+        upload_to="upload/core/newsletter/cover/",
+        blank=True,
+        null=True,
+        help_text="Optional uploaded cover image. Leave empty to use the static cover path.",
+    )
+    cover_static_path = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Static cover path under /static/, e.g. images_new/newsletter/01-career-choice.jpg",
+    )
+    html_file = models.FileField(
+        upload_to="upload/core/newsletter/html/",
+        blank=True,
+        null=True,
+        help_text="Upload the full newsletter HTML file. Saving copies it into HTML content.",
+    )
+    html_content = models.TextField(
+        blank=True,
+        help_text="Full HTML document for this edition. Used to render /newsletter/<slug>/.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Disabled editions are hidden from the listing and public edition URL.",
+    )
+    sort_order = models.PositiveIntegerField(
+        default=0,
+        help_text="Lower numbers appear first when edition numbers match.",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+    modified = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-edition_number", "sort_order", "-id"]
+        verbose_name = "Newsletter edition"
+        verbose_name_plural = "Newsletter editions"
+
+    def __str__(self):
+        return "Edition {0:02d}: {1}".format(self.edition_number or 0, self.title)
+
+    def save(self, *args, **kwargs):
+        from core.newsletter import decode_uploaded_html, prepare_newsletter_html
+
+        if not self.slug and self.edition_number:
+            self.slug = "edition-{0:02d}".format(self.edition_number)
+        html_file = self.html_file
+        if html_file and not getattr(html_file, "_committed", True):
+            uploaded_html = decode_uploaded_html(html_file)
+            if uploaded_html.strip():
+                self.html_content = uploaded_html
+        if self.html_content:
+            self.html_content = prepare_newsletter_html(self.html_content)
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("core:newsletter_edition", args=[self.slug])
+
+    def get_preview_url(self):
+        return reverse("core:newsletter_edition_preview", args=[self.slug])
+
+
 class GeneratedPage(models.Model):
     """CMS page generated from a static HTML URL. Admin enters a URL; we fetch the page, extract HTML body + CSS + JS."""
     slug = models.SlugField(
