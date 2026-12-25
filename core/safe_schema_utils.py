@@ -38,7 +38,7 @@ def table_exists(connection, table_name):
             )
         elif vendor == "sqlite":
             cursor.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = %s",
                 [table_name],
             )
         else:

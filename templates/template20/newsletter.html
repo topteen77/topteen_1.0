@@ -210,29 +210,25 @@
 
     <h2 class="cc-section-title">Latest Editions</h2>
     <div class="cc-grid" id="ccGrid">
-      {% set editions = [
-        {'n': 1, 'when': 'December 2026', 'title': 'Passion, Aptitude or Salary: What Should Guide Your Career Choice?', 'chip': 'UX Designer: Where Creativity Meets Technology', 'img': '01-career-choice.jpg'},
-       
-      ] %}
       {% for edition in editions %}
       <article class="cc-card" data-cc-card>
-        <a class="cc-cover" href="{{ url('core:newsletter_edition', args=['edition-01']) }}" aria-label="Read {{ edition.title }}">
-          <img class="cc-cover-bg" src="{{ static('images_new/newsletter/' ~ edition.img) }}" alt="" loading="lazy">
+        <a class="cc-cover" href="{{ edition.url }}" aria-label="Read {{ edition.title }}">
+          <img class="cc-cover-bg" src="{{ edition.cover_url }}" alt="" loading="lazy">
         </a>
         <div class="cc-body">
-          <p class="cc-meta">Edition {{ '%02d'|format(edition.n) }} · {{ edition.when }}</p>
+          <p class="cc-meta">Edition {{ '%02d'|format(edition.edition_number) }} · {{ edition.published_label }}</p>
           <h2>{{ edition.title }}</h2>
-          <a class="cc-read" href="{{ url('core:newsletter_edition', args=['edition-01']) }}">READ EDITION →</a>
+          <a class="cc-read" href="{{ edition.url }}">READ EDITION →</a>
         </div>
       </article>
+      {% else %}
+      <p>No newsletter editions are published yet.</p>
       {% endfor %}
     </div>
 
-    <nav class="cc-pager" id="ccPager" aria-label="Newsletter pages">
+    <nav class="cc-pager" id="ccPager" aria-label="Newsletter pages" hidden>
       <button type="button" data-cc-prev>‹ Previous</button>
-      <button type="button" data-cc-page="1">1</button>
-      <button type="button" data-cc-page="2">2</button>
-      <button type="button" data-cc-page="3">3</button>
+      <span id="ccPagerPages"></span>
       <button type="button" data-cc-next>Next ›</button>
     </nav>
   </div>
@@ -246,9 +242,23 @@ document.addEventListener('DOMContentLoaded', function () {
   var perPage = 4;
   var page = 1;
   var pages = Math.max(1, Math.ceil(cards.length / perPage));
+  var pager = document.getElementById('ccPager');
   var prevBtn = document.querySelector('[data-cc-prev]');
   var nextBtn = document.querySelector('[data-cc-next]');
-  var pageBtns = Array.prototype.slice.call(document.querySelectorAll('[data-cc-page]'));
+  var pagesWrap = document.getElementById('ccPagerPages');
+  var pageBtns = [];
+
+  if (pager && pages > 1) {
+    pager.hidden = false;
+    for (var i = 1; i <= pages; i += 1) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('data-cc-page', String(i));
+      btn.textContent = String(i);
+      pagesWrap.appendChild(btn);
+      pageBtns.push(btn);
+    }
+  }
 
   function show(nextPage) {
     page = Math.min(pages, Math.max(1, nextPage));
@@ -261,12 +271,12 @@ document.addEventListener('DOMContentLoaded', function () {
       if (n === page) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
-    prevBtn.disabled = page === 1;
-    nextBtn.disabled = page === pages;
+    if (prevBtn) prevBtn.disabled = page === 1;
+    if (nextBtn) nextBtn.disabled = page === pages;
   }
 
-  prevBtn.addEventListener('click', function () { show(page - 1); });
-  nextBtn.addEventListener('click', function () { show(page + 1); });
+  if (prevBtn) prevBtn.addEventListener('click', function () { show(page - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { show(page + 1); });
   pageBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
       show(Number(btn.getAttribute('data-cc-page')));

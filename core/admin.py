@@ -71,6 +71,7 @@ from .models import (
     URLIndexRule,
     ScannedURL,
     GeneratedPage,
+    NewsletterEdition,
 )
 # Register your models here.
 
@@ -3809,5 +3810,98 @@ class GeneratedPageAdmin(admin.ModelAdmin):
     list_filter = ("is_active",)
     search_fields = ("slug", "title")
     ordering = ("-created",)
+
+
+class NewsletterEditionAdminForm(forms.ModelForm):
+    class Meta:
+        model = NewsletterEdition
+        fields = "__all__"
+        widgets = {
+            "html_content": forms.Textarea(attrs={"rows": 18, "style": "font-family: monospace;"}),
+        }
+
+
+@admin.register(NewsletterEdition)
+class NewsletterEditionAdmin(admin.ModelAdmin):
+    form = NewsletterEditionAdminForm
+    list_display = (
+        "edition_number",
+        "title",
+        "slug",
+        "published_label",
+        "is_active",
+        "preview_button",
+        "modified",
+    )
+    list_display_links = ("edition_number", "title")
+    list_editable = ("is_active",)
+    list_filter = ("is_active",)
+    search_fields = ("title", "slug", "published_label")
+    ordering = ("-edition_number", "sort_order")
+    readonly_fields = ("created", "modified", "preview_button")
+    actions = ("enable_editions", "disable_editions")
+    fieldsets = (
+        ("Preview", {
+            "fields": ("preview_button",),
+            "description": "Open the saved newsletter HTML in a new tab. Preview works even when the edition is disabled.",
+        }),
+        (None, {
+            "fields": (
+                "edition_number",
+                "slug",
+                "title",
+                "published_label",
+                "is_active",
+                "sort_order",
+            )
+        }),
+        ("Listing cover", {
+            "fields": ("cover_image", "cover_static_path"),
+        }),
+        ("Edition HTML", {
+            "fields": ("html_file", "html_content"),
+            "description": "Upload a complete newsletter HTML file, or paste/edit the HTML. Save first, then use Preview.",
+        }),
+        ("Record", {
+            "fields": ("created", "modified"),
+        }),
+    )
+
+    def preview_button(self, obj):
+        if not obj or not obj.pk or not obj.slug:
+            return "Save the edition to preview it."
+        url = obj.get_preview_url()
+        return format_html(
+            '<a class="button" href="{}" target="_blank" rel="noopener" '
+            'style="display:inline-block;padding:6px 14px;background:#417690;color:#fff;'
+            'border-radius:4px;font-weight:600;text-decoration:none;">Preview</a>',
+            url,
+        )
+
+    preview_button.short_description = "Preview"
+
+    def save_model(self, request, obj, form, change):
+        from core.newsletter import decode_uploaded_html
+
+        uploaded = form.cleaned_data.get("html_file")
+        if uploaded and "html_file" in form.changed_data:
+            uploaded_html = decode_uploaded_html(uploaded)
+            if uploaded_html.strip():
+                obj.html_content = uploaded_html
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description="Enable selected editions")
+    def enable_editions(self, request, queryset):
+        updated = queryset.update(is_active=True)
+        self.message_user(request, "{} edition(s) enabled.".format(updated))
+
+    @admin.action(description="Disable selected editions")
+    def disable_editions(self, request, queryset):
+        updated = queryset.update(is_active=False)
+        self.message_user(request, "{} edition(s) disabled.".format(updated))
+
+    def has_module_permission(self, request):
+        return request.user.is_staff
+
 
 

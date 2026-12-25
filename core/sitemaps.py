@@ -137,6 +137,7 @@ class PagesSitemap(SectionSitemap):
         "core:terms&condition",
         "core:privacypolicy",
         "core:allfaq",
+        "core:newsletter",
     ]
 
     def _page_queryset(self):
